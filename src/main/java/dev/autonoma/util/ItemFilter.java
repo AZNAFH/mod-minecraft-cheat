@@ -85,7 +85,7 @@ public final class ItemFilter {
         if (!normalizedPattern.contains("*")) {
             return normalizedId.equals(normalizedPattern);
         }
-        String[] parts = normalizedPattern.split("\*", -1);
+        String[] parts = normalizedPattern.split("\\*", -1);
         int idx = 0;
         if (!parts[0].isEmpty()) {
             if (!normalizedId.startsWith(parts[0])) return false;
