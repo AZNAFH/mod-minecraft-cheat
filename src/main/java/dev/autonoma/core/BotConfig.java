@@ -13,7 +13,7 @@ public final class BotConfig {
 
     // Overlay & UX
     public boolean hudEnabled = true;
-    public boolean worldOverlayEnabled = true;
+    public boolean worldOverlayEnabled = false;
     public boolean autoChainStorage = true;
     public boolean autoReturnToCheckpoint = true;
 
