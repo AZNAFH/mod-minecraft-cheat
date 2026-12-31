@@ -625,8 +625,8 @@ public final class AutonomaScreen extends Screen {
     }
 
     @Override
-    public void removed() {
+    public void onClose() {
         ConfigManager.getInstance().saveNow();
-        super.removed();
+        super.onClose();
     }
 }

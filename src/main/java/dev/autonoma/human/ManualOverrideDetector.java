@@ -93,6 +93,6 @@ public final class ManualOverrideDetector {
     }
 
     private boolean isKeyDown(Minecraft client, int key) {
-        return InputConstants.isKeyDown(client.getWindow().handle(), key);
+        return InputConstants.isKeyDown(key);
     }
 }
