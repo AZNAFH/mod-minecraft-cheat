@@ -22,7 +22,7 @@ public final class ManualOverrideDetector {
             overrideActive = false;
             return false;
         }
-        if (client.gui.screen() != null) {
+        if (client.screen != null) {
             // While GUI screen is open, skip mouse intervention triggers
             return overrideActive;
         }
@@ -93,6 +93,6 @@ public final class ManualOverrideDetector {
     }
 
     private boolean isKeyDown(Minecraft client, int key) {
-        return InputConstants.isKeyDown(key);
+        return InputConstants.isKeyDown(client.getWindow().getWindow(), key);
     }
 }

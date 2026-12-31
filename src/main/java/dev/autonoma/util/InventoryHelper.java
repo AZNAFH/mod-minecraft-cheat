@@ -17,7 +17,7 @@ import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 
 import java.util.Set;
 
@@ -218,7 +218,7 @@ public final class InventoryHelper {
         AbstractContainerMenu handler = player.inventoryMenu;
         int screenSlot = invIndex; // in PlayerScreenHandler: 9..35 match Inventory 9..35
         int targetHotbar = Math.max(0, Math.min(8, preferredHotbarSlot));
-        client.gameMode.handleContainerInput(handler.containerId, screenSlot, targetHotbar, ContainerInput.SWAP, player);
+        client.gameMode.handleInventoryMouseClick(handler.containerId, screenSlot, targetHotbar, ClickType.SWAP, player);
         return targetHotbar;
     }
 

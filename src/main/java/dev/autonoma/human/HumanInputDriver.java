@@ -8,7 +8,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * Drives Minecraft's genuine KeyBindings cleanly with synthetic state tracking
@@ -89,14 +88,14 @@ public final class HumanInputDriver {
         } else {
             client.gameMode.continueDestroyBlock(pos, face);
         }
-        client.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        client.player.swing(InteractionHand.MAIN_HAND);
     }
 
     public boolean placeOrInteractBlock(Minecraft client, BlockHitResult hit, double naturalSpeed) {
         if (!SafeTickHelper.isInWorld(client) || hit == null) return false;
         if (!clickTimer.isReady()) return false;
         var res = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
-        client.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        client.player.swing(InteractionHand.MAIN_HAND);
         clickTimer.scheduleBySpeed(naturalSpeed, 340.0, 120.0, 0.28);
         return res.consumesAction();
     }

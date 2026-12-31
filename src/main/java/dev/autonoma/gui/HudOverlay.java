@@ -8,7 +8,7 @@ import dev.autonoma.core.ConfigManager;
 import dev.autonoma.util.SafeTickHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Compact non-intrusive HUD Overlay displaying live HFSM state, progress, timer, distance,
@@ -16,7 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 public final class HudOverlay {
 
-    public void render(GuiGraphicsExtractor context, BotController controller) {
+    public void render(GuiGraphics context, BotController controller) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null) return;
         BotConfig cfg = ConfigManager.getInstance().getConfig();
@@ -24,7 +24,7 @@ public final class HudOverlay {
 
         BotContext ctx = controller.getContext();
         // Keep HUD minimal when idle to avoid screen clutter
-        if (ctx.state == BotState.IDLE && client.gui.screen() == null) {
+        if (ctx.state == BotState.IDLE && client.screen == null) {
             Font tr = client.font;
             GuiTheme.drawBadge(context, tr, "Autonoma: SIAGA [RShift/U]", 8, 8, 0xFF64748B);
             return;
@@ -41,18 +41,18 @@ public final class HudOverlay {
 
         String timeStr = SafeTickHelper.formatDuration(ctx.getElapsedSeconds());
         int tw = tr.width(timeStr);
-        context.text(tr, timeStr, x + w - tw - 7, y + 9, GuiTheme.TEXT_MUTED, false);
+        context.drawString(tr, timeStr, x + w - tw - 7, y + 9, GuiTheme.TEXT_MUTED, false);
 
         String prog = GuiTheme.trimToWidth(tr, "Target: " + ctx.progressText, w - 12);
-        context.text(tr, prog, x + 6, y + 23, GuiTheme.TEXT_PRIMARY, false);
+        context.drawString(tr, prog, x + 6, y + 23, GuiTheme.TEXT_PRIMARY, false);
 
         String meta = String.format("Jarak: %.1fm  |  Alat: %s", ctx.distanceToTarget, ctx.durabilityText);
-        context.text(tr, GuiTheme.trimToWidth(tr, meta, w - 12), x + 6, y + 35, GuiTheme.ACCENT_BLUE, false);
+        context.drawString(tr, GuiTheme.trimToWidth(tr, meta, w - 12), x + 6, y + 35, GuiTheme.ACCENT_BLUE, false);
 
         int safeCol = "Aman".equals(ctx.safetyText) ? GuiTheme.SUCCESS : GuiTheme.DANGER;
-        context.text(tr, GuiTheme.trimToWidth(tr, "Keamanan: " + ctx.safetyText, w - 12), x + 6, y + 46, safeCol, false);
+        context.drawString(tr, GuiTheme.trimToWidth(tr, "Keamanan: " + ctx.safetyText, w - 12), x + 6, y + 46, safeCol, false);
 
         String pauseLbl = ctx.paused ? "[F7 ▶ Lanjut]" : "[F7 ⏸ Jeda]";
-        context.text(tr, pauseLbl + "  [F8 Stop]  [U Menu]", x + 6, y + 56, 0xFF94A3B8, false);
+        context.drawString(tr, pauseLbl + "  [F8 Stop]  [U Menu]", x + 6, y + 56, 0xFF94A3B8, false);
     }
 }

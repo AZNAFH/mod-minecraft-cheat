@@ -13,11 +13,10 @@ import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
@@ -197,7 +196,7 @@ public final class VillagerTradingModule implements AutomationModule {
         if (camera.isLookingAt(client, activeVillager.getEyePosition(), 16.0f) && input.isClickReady()) {
             client.gameMode.interact(client.player, activeVillager,
                     new EntityHitResult(activeVillager, activeVillager.getEyePosition()), InteractionHand.MAIN_HAND);
-            client.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+            client.player.swing(InteractionHand.MAIN_HAND);
             input.triggerReactionDelay(config.naturalSpeed, 650.0, 260.0);
             phase = Phase.OPEN_WAIT;
         }
@@ -247,7 +246,7 @@ public final class VillagerTradingModule implements AutomationModule {
             handler.setSelectionHint(i);
                         client.getConnection().send(new ServerboundSelectTradePacket(i));
             // Shift-click result slot (slot 2) to purchase once
-            client.gameMode.handleContainerInput(handler.containerId, 2, 0, ContainerInput.QUICK_MOVE, client.player);
+            client.gameMode.handleInventoryMouseClick(handler.containerId, 2, 0, ClickType.QUICK_MOVE, client.player);
 
             tradesPerRule.put(ruleKey, done + 1);
             ctx.totalTradesCompleted++;

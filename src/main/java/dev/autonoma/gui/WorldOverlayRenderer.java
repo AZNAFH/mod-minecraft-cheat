@@ -9,10 +9,10 @@ import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.AABB;
@@ -27,13 +27,13 @@ import java.util.List;
  */
 public final class WorldOverlayRenderer {
 
-    public void render(LevelRenderContext context, BotController controller) {
+    public void render(WorldRenderContext context, BotController controller) {
         Minecraft client = Minecraft.getInstance();
         if (!SafeTickHelper.isInWorld(client)) return;
         BotConfig cfg = ConfigManager.getInstance().getConfig();
         if (!cfg.worldOverlayEnabled) return;
 
-        Vec3 cam = context.levelState().cameraRenderState.pos;
+        Vec3 cam = context.camera().getPosition();
         String dim = SafeTickHelper.getCurrentDimension(client);
         List<LineSegment> lines = new ArrayList<>();
 
@@ -96,15 +96,18 @@ public final class WorldOverlayRenderer {
 
         if (lines.isEmpty()) return;
 
-        PoseStack poseStack = context.poseStack();
+        PoseStack poseStack = context.matrixStack();
         poseStack.pushPose();
         poseStack.translate(-cam.x, -cam.y, -cam.z);
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, vertices) -> {
+        var consumers = context.consumers();
+        if (consumers != null) {
+            VertexConsumer vertices = consumers.getBuffer(RenderType.lines());
+            var pose = poseStack.last().pose();
             for (LineSegment line : lines) {
                 vertices.addVertex(pose, line.x1, line.y1, line.z1).setColor(line.color);
                 vertices.addVertex(pose, line.x2, line.y2, line.z2).setColor(line.color);
             }
-        });
+        }
         poseStack.popPose();
     }
 
