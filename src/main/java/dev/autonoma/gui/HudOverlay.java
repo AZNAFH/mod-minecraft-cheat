@@ -18,7 +18,7 @@ public final class HudOverlay {
 
     public void render(GuiGraphicsExtractor context, BotController controller) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null || client.player == null || client.options.hideGui) return;
+        if (client == null || client.player == null) return;
         BotConfig cfg = ConfigManager.getInstance().getConfig();
         if (!cfg.hudEnabled) return;
 

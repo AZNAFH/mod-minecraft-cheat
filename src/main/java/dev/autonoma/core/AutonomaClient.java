@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
@@ -40,7 +41,7 @@ public final class AutonomaClient implements ClientModInitializer {
         INSTANCE = this;
         AutonomaLog.info("Menginisialisasi Autonoma AI (Fabric 26.3)...");
 
-        KeyMapping.Category category = KeyMapping.Category.create(
+        KeyMapping.Category category = KeyMapping.Category.register(
                 Identifier.fromNamespaceAndPath(MOD_ID, "general"));
         keyOpenGui = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.autonoma.open_gui", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
@@ -63,7 +64,8 @@ public final class AutonomaClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(this::handleTick);
 
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
+        HudElementRegistry.attachElementAfter(VanillaHudElements.BOSS_BAR,
+                Identifier.fromNamespaceAndPath(MOD_ID, "hud"),
                 (graphics, tickCounter) -> hudOverlay.render(graphics, controller));
 
         LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(context ->
@@ -78,14 +80,14 @@ public final class AutonomaClient implements ClientModInitializer {
         // Open main menu (Right Shift OR secondary U key when no screen open)
         while (keyOpenGui.consumeClick()) {
             if (client.gui.screen() instanceof AutonomaScreen) {
-                client.setScreen(null);
+                client.gui.setScreen(null);
             } else if (client.gui.screen() == null && SafeTickHelper.isInWorld(client)) {
-                client.setScreen(new AutonomaScreen(controller));
+                client.gui.setScreen(new AutonomaScreen(controller));
             }
         }
         while (keyOpenGuiFallback.consumeClick()) {
             if (client.gui.screen() == null && SafeTickHelper.isInWorld(client)) {
-                client.setScreen(new AutonomaScreen(controller));
+                client.gui.setScreen(new AutonomaScreen(controller));
             }
         }
 

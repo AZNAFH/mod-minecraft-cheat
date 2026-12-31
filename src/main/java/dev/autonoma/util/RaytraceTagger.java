@@ -50,7 +50,7 @@ public final class RaytraceTagger {
                 if (!exists) {
                     BotConfig.VillagerRecord rec = new BotConfig.VillagerRecord();
                     rec.uuid = uuid;
-                    rec.label = villager.getVillagerData().getProfession().toString();
+                    rec.label = villager.getVillagerData().profession().value().toString();
                     rec.lastKnownPos = BlockPosKey.of(villager.blockPosition(), dim);
                     config.registeredVillagers.add(rec);
                     ConfigManager.getInstance().markDirty();

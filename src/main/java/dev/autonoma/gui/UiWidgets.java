@@ -23,7 +23,7 @@ public final class UiWidgets {
             boolean next = !getter.get();
             setter.accept(next);
             btn.setMessage(formatToggle(label, next));
-        }).dimensions(x, y, w, h).build();
+        }).bounds(x, y, w, h).build();
     }
 
     private static Component formatToggle(String label, boolean on) {
@@ -49,7 +49,7 @@ public final class UiWidgets {
 
     public static Button createAction(int x, int y, int w, int h, String label, Runnable action) {
         return Button.builder(Component.literal(label), btn -> action.run())
-                .dimensions(x, y, w, h)
+                .bounds(x, y, w, h)
                 .build();
     }
 }

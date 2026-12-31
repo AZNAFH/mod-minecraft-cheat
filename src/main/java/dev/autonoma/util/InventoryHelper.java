@@ -218,7 +218,7 @@ public final class InventoryHelper {
         AbstractContainerMenu handler = player.inventoryMenu;
         int screenSlot = invIndex; // in PlayerScreenHandler: 9..35 match Inventory 9..35
         int targetHotbar = Math.max(0, Math.min(8, preferredHotbarSlot));
-        client.gameMode.handleInventoryMouseClick(handler.containerId, screenSlot, targetHotbar, ContainerInput.SWAP, player);
+        client.gameMode.handleContainerInput(handler.containerId, screenSlot, targetHotbar, ContainerInput.SWAP, player);
         return targetHotbar;
     }
 

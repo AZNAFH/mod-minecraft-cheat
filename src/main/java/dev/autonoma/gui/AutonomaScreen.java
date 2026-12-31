@@ -224,7 +224,7 @@ public final class AutonomaScreen extends Screen {
         primaryInput.setHint(Component.literal("contoh: emerald_ore atau *_ore"));
         addRenderableWidget(primaryInput);
         addRenderableWidget(UiWidgets.createAction(x + w - 122, y + 72, 58, 18, "Tambah", () -> {
-            String id = ItemFilter.normalizeId(primaryInput.getText());
+            String id = ItemFilter.normalizeId(primaryInput.getValue());
             if (!id.isEmpty() && !cfg.miningTargets.contains(id)) {
                 cfg.miningTargets.add(id);
                 refresh();
@@ -253,12 +253,12 @@ public final class AutonomaScreen extends Screen {
         addRenderableWidget(primaryInput);
 
         amountInput = new EditBox(font, x + w - 172, y + 28, 48, 18, Component.literal("Jumlah"));
-        amountInput.setText("64");
+        amountInput.setValue("64");
         addRenderableWidget(amountInput);
 
         addRenderableWidget(UiWidgets.createAction(x + w - 120, y + 28, 58, 18, "Tambah", () -> {
-            String id = ItemFilter.normalizeId(primaryInput.getText());
-            int amt = parsePositiveInt(amountInput.getText(), 64);
+            String id = ItemFilter.normalizeId(primaryInput.getValue());
+            int amt = parsePositiveInt(amountInput.getValue(), 64);
             if (!id.isEmpty()) {
                 cfg.grindGoals.add(new BotConfig.GrindGoal(id, amt));
                 refresh();
@@ -319,7 +319,7 @@ public final class AutonomaScreen extends Screen {
         primaryInput.setHint(Component.literal("contoh: cobblestone atau *_ore"));
         addRenderableWidget(primaryInput);
         addRenderableWidget(UiWidgets.createAction(x + w - 122, y + 72, 58, 18, "Tambah", () -> {
-            String norm = ItemFilter.normalizeId(primaryInput.getText());
+            String norm = ItemFilter.normalizeId(primaryInput.getValue());
             List<String> target = activeFilterList(cfg);
             if (!norm.isEmpty() && !target.contains(norm)) {
                 target.add(norm);
@@ -368,13 +368,13 @@ public final class AutonomaScreen extends Screen {
         addRenderableWidget(secondaryInput);
 
         amountInput = new EditBox(font, x + fieldW * 2 + 8, y + 52, 42, 18, Component.literal("Max"));
-        amountInput.setText("16");
+        amountInput.setValue("16");
         addRenderableWidget(amountInput);
 
         addRenderableWidget(UiWidgets.createAction(x + w - 122, y + 52, 58, 18, "Tambah", () -> {
-            String in = ItemFilter.normalizeId(primaryInput.getText());
-            String out = ItemFilter.normalizeId(secondaryInput.getText());
-            int max = parsePositiveInt(amountInput.getText(), 16);
+            String in = ItemFilter.normalizeId(primaryInput.getValue());
+            String out = ItemFilter.normalizeId(secondaryInput.getValue());
+            int max = parsePositiveInt(amountInput.getValue(), 16);
             if (!in.isEmpty() && !out.isEmpty()) {
                 cfg.tradeRules.add(new BotConfig.TradeFilterRule(in, out, max));
                 refresh();
@@ -625,8 +625,8 @@ public final class AutonomaScreen extends Screen {
     }
 
     @Override
-    public void onClose() {
+    public void removed() {
         ConfigManager.getInstance().saveNow();
-        super.onClose();
+        super.removed();
     }
 }

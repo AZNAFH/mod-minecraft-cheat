@@ -17,10 +17,12 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
@@ -107,7 +109,7 @@ public final class VillagerTradingModule implements AutomationModule {
             if (saveToConfig && config.registeredVillagers.stream().noneMatch(r -> r.uuid.equals(id))) {
                 BotConfig.VillagerRecord rec = new BotConfig.VillagerRecord();
                 rec.uuid = id;
-                rec.label = v.getVillagerData().getProfession().toString();
+                rec.label = v.getVillagerData().profession().value().toString();
                 rec.lastKnownPos = dev.autonoma.util.BlockPosKey.of(v.blockPosition(), dim);
                 config.registeredVillagers.add(rec);
                 added++;
@@ -193,9 +195,9 @@ public final class VillagerTradingModule implements AutomationModule {
         input.stopMovement(client);
         camera.setTarget(client, activeVillager.getEyePosition(), false);
         if (camera.isLookingAt(client, activeVillager.getEyePosition(), 16.0f) && input.isClickReady()) {
-            client.gameMode.interact(client.player, activeVillager, InteractionHand.MAIN_HAND);
-            client.player.swing(InteractionHand.MAIN_HAND,
-                    client.player.getItemInHand(InteractionHand.MAIN_HAND).getSwingAnimation(), false);
+            client.gameMode.interact(client.player, activeVillager,
+                    new EntityHitResult(activeVillager, activeVillager.getEyePosition()), InteractionHand.MAIN_HAND);
+            client.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
             input.triggerReactionDelay(config.naturalSpeed, 650.0, 260.0);
             phase = Phase.OPEN_WAIT;
         }
@@ -245,7 +247,7 @@ public final class VillagerTradingModule implements AutomationModule {
             handler.setSelectionHint(i);
                         client.getConnection().send(new ServerboundSelectTradePacket(i));
             // Shift-click result slot (slot 2) to purchase once
-            client.gameMode.handleInventoryMouseClick(handler.containerId, 2, 0, ContainerInput.QUICK_MOVE, client.player);
+            client.gameMode.handleContainerInput(handler.containerId, 2, 0, ContainerInput.QUICK_MOVE, client.player);
 
             tradesPerRule.put(ruleKey, done + 1);
             ctx.totalTradesCompleted++;

@@ -223,7 +223,7 @@ public final class StorageDumpModule implements AutomationModule {
                     }
                     return false;
                 }
-                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, client.player);
+                client.gameMode.handleContainerInput(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, client.player);
                 storedStacks++;
                 ctx.progressText = "Disimpan: " + storedStacks + " stack";
                 input.scheduleNextGuiClick(config.naturalSpeed);
@@ -278,7 +278,7 @@ public final class StorageDumpModule implements AutomationModule {
             ItemStack st = handler.getSlot(i).getItem();
             if (!st.isEmpty() && ItemFilter.classify(st, config) == ItemFilter.Category.DUMP) {
                 // button 1 = drop full stack cleanly
-                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 1, ContainerInput.THROW, client.player);
+                client.gameMode.handleContainerInput(handler.containerId, i, 1, ContainerInput.THROW, client.player);
                 dumpedStacks++;
                 ctx.progressText = "Dibuang: " + dumpedStacks + " stack";
                 input.scheduleNextGuiClick(config.naturalSpeed);
@@ -346,7 +346,7 @@ public final class StorageDumpModule implements AutomationModule {
         int match = InventoryHelper.findFirstMatchingSlot(handler, 0, containerSlots, restockPattern);
         if (match >= 0 && InventoryHelper.countEmptyMainSlots(client.player.getInventory()) > 1) {
             int taken = handler.getSlot(match).getItem().getCount();
-            client.gameMode.handleInventoryMouseClick(handler.containerId, match, 0, ContainerInput.QUICK_MOVE, client.player);
+            client.gameMode.handleContainerInput(handler.containerId, match, 0, ContainerInput.QUICK_MOVE, client.player);
             restockedCount += taken;
             ctx.progressText = "Diambil: " + restockedCount;
             input.scheduleNextGuiClick(config.naturalSpeed);
