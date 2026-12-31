@@ -123,7 +123,7 @@ public final class AutonomaScreen extends Screen {
                     controller.setTagMode(all[next]);
                     refresh();
                 }));
-        addRenderableWidget(UiWidgets.createAction(panelX + panelW - 68, fy, 60, 19, "Tutup", this::onClose));
+        addRenderableWidget(UiWidgets.createAction(panelX + panelW - 68, fy, 60, 19, "Tutup", this::closeScreen));
     }
 
     private void buildTabContent() {
@@ -151,27 +151,27 @@ public final class AutonomaScreen extends Screen {
         // 1-Click Presets
         addRenderableWidget(UiWidgets.createAction(x, r1, colW, 19, "⛏ Tambang Ore", () -> {
             PresetManager.applyAndStart(minecraft, controller, PresetManager.Preset.MINE_ORE);
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x + colW + 8, r1, colW, 19, "🌲 Cari Kayu 1 Stack", () -> {
             PresetManager.applyAndStart(minecraft, controller, PresetManager.Preset.WOOD_STACK);
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x, r2, colW, 19, "💎 Strip-Mining Berlian", () -> {
             PresetManager.applyAndStart(minecraft, controller, PresetManager.Preset.STRIP_DIAMOND);
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x + colW + 8, r2, colW, 19, "⬜ Quarry Area", () -> {
             PresetManager.applyAndStart(minecraft, controller, PresetManager.Preset.QUARRY_AREA);
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x, r3, colW, 19, "🤝 Trading Villager", () -> {
             PresetManager.applyAndStart(minecraft, controller, PresetManager.Preset.VILLAGER_TRADE);
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x + colW + 8, r3, colW, 19, "📦 Rapikan & Buang", () -> {
             PresetManager.applyAndStart(minecraft, controller, PresetManager.Preset.SORT_DUMP);
-            onClose();
+            closeScreen();
         }));
 
         // Quick Raytrace Crosshair Tag Shortcuts
@@ -195,7 +195,7 @@ public final class AutonomaScreen extends Screen {
                 }));
         addRenderableWidget(UiWidgets.createAction(x + colW + 4, y + 4, colW, 18, "Mulai Mining", () -> {
             controller.startModule(minecraft, "mining");
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x + (colW + 4) * 2, y + 4, colW, 18, "Hapus Pos1/Pos2", () -> {
             cfg.areaPos1 = null;
@@ -241,7 +241,7 @@ public final class AutonomaScreen extends Screen {
     private void buildGrinding(BotConfig cfg, int x, int y, int w) {
         addRenderableWidget(UiWidgets.createAction(x, y + 4, 110, 18, "Mulai Grinding", () -> {
             controller.startModule(minecraft, "grinding");
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createToggle(x + 114, y + 4, (w - 232) / 2, 18, "Replant",
                 () -> cfg.autoReplant, v -> { cfg.autoReplant = v; ConfigManager.getInstance().markDirty(); }));
@@ -286,7 +286,7 @@ public final class AutonomaScreen extends Screen {
         int b3 = (w - 8) / 3;
         addRenderableWidget(UiWidgets.createAction(x, y + 4, b3, 18, "Jalankan Sekarang", () -> {
             controller.startStorageManual(minecraft);
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createToggle(x + b3 + 4, y + 4, b3, 18, "Multi-Chest",
                 () -> cfg.multiChestFallback, v -> { cfg.multiChestFallback = v; ConfigManager.getInstance().markDirty(); }));
@@ -339,7 +339,7 @@ public final class AutonomaScreen extends Screen {
         int b3 = (w - 8) / 3;
         addRenderableWidget(UiWidgets.createAction(x, y + 4, b3, 18, "Mulai Trading", () -> {
             controller.startModule(minecraft, "trading");
-            onClose();
+            closeScreen();
         }));
         addRenderableWidget(UiWidgets.createAction(x + b3 + 4, y + 4, b3, 18, "Pindai Villager", () -> {
             int added = controller.getTradingModule().scanNearbyVillagers(minecraft, cfg, true);
@@ -572,7 +572,7 @@ public final class AutonomaScreen extends Screen {
 
     private void setTagAndClose(RaytraceTagger.TagMode mode) {
         controller.setTagMode(mode);
-        onClose();
+        closeScreen();
         SafeTickHelper.sendActionBar(minecraft, "Arahkan crosshair ke target lalu tekan [G]: " + shortTagName(mode), net.minecraft.ChatFormatting.AQUA);
     }
 
@@ -624,9 +624,8 @@ public final class AutonomaScreen extends Screen {
         return false;
     }
 
-    @Override
-    public void onClose() {
+    private void closeScreen() {
         ConfigManager.getInstance().saveNow();
-        super.onClose();
+        minecraft.gui.setScreen(null);
     }
 }
