@@ -1,7 +1,7 @@
 package dev.autonoma.pathfinding;
 
 import dev.autonoma.core.AutonomaLog;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 import java.util.ArrayList;
 import java.util.Collections;

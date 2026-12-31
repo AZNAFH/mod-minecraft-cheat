@@ -1,8 +1,8 @@
 package dev.autonoma.core;
 
 import dev.autonoma.util.SafeTickHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Formatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +28,7 @@ public final class PresetManager {
 
     private PresetManager() {}
 
-    public static void applyAndStart(MinecraftClient client, BotController controller, Preset preset) {
+    public static void applyAndStart(Minecraft client, BotController controller, Preset preset) {
         BotConfig cfg = ConfigManager.getInstance().getConfig();
         switch (preset) {
             case MINE_ORE -> {
@@ -44,7 +44,7 @@ public final class PresetManager {
                 cfg.autoChainStorage = true;
                 ConfigManager.getInstance().markDirty();
                 controller.startModule(client, "mining");
-                SafeTickHelper.sendChat(client, "Preset aktif: Tambang Ore (Vein + Auto-Store).", Formatting.GREEN);
+                SafeTickHelper.sendChat(client, "Preset aktif: Tambang Ore (Vein + Auto-Store).", ChatFormatting.GREEN);
             }
             case WOOD_STACK -> {
                 cfg.grindGoals = new ArrayList<>(List.of(new BotConfig.GrindGoal("minecraft:oak_log", 64)));
@@ -52,27 +52,27 @@ public final class PresetManager {
                 cfg.autoChainStorage = true;
                 ConfigManager.getInstance().markDirty();
                 controller.startModule(client, "grinding");
-                SafeTickHelper.sendChat(client, "Preset aktif: Cari Kayu 1 Stack + Auto-Replant.", Formatting.GREEN);
+                SafeTickHelper.sendChat(client, "Preset aktif: Cari Kayu 1 Stack + Auto-Replant.", ChatFormatting.GREEN);
             }
             case VILLAGER_TRADE -> {
                 cfg.tradeAutoRestock = true;
                 ConfigManager.getInstance().markDirty();
                 controller.startModule(client, "trading");
-                SafeTickHelper.sendChat(client, "Preset aktif: Trading Villager Otomatis.", Formatting.LIGHT_PURPLE);
+                SafeTickHelper.sendChat(client, "Preset aktif: Trading Villager Otomatis.", ChatFormatting.LIGHT_PURPLE);
             }
             case SORT_DUMP -> {
                 controller.startStorageManual(client);
-                SafeTickHelper.sendChat(client, "Preset aktif: Rapikan & Buang Item.", Formatting.GOLD);
+                SafeTickHelper.sendChat(client, "Preset aktif: Rapikan & Buang Item.", ChatFormatting.GOLD);
             }
             case QUARRY_AREA -> {
                 cfg.miningMode = BotConfig.MiningMode.AREA_QUARRY;
                 if (cfg.areaPos1 == null || cfg.areaPos2 == null) {
-                    SafeTickHelper.sendChat(client, "Tandai Pos1 & Pos2 dulu dengan crosshair [G]!", Formatting.YELLOW);
+                    SafeTickHelper.sendChat(client, "Tandai Pos1 & Pos2 dulu dengan crosshair [G]!", ChatFormatting.YELLOW);
                     return;
                 }
                 ConfigManager.getInstance().markDirty();
                 controller.startModule(client, "mining");
-                SafeTickHelper.sendChat(client, "Preset aktif: Quarry Area Pos1–Pos2.", Formatting.AQUA);
+                SafeTickHelper.sendChat(client, "Preset aktif: Quarry Area Pos1–Pos2.", ChatFormatting.AQUA);
             }
             case STRIP_DIAMOND -> {
                 cfg.miningMode = BotConfig.MiningMode.STRIP_MINE;
@@ -86,7 +86,7 @@ public final class PresetManager {
                 cfg.plugLavaWater = true;
                 ConfigManager.getInstance().markDirty();
                 controller.startModule(client, "mining");
-                SafeTickHelper.sendChat(client, "Preset aktif: Strip-Mining Berlian Bercabang.", Formatting.AQUA);
+                SafeTickHelper.sendChat(client, "Preset aktif: Strip-Mining Berlian Bercabang.", ChatFormatting.AQUA);
             }
         }
     }

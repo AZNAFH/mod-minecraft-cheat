@@ -1,9 +1,9 @@
 package dev.autonoma.human;
 
 import dev.autonoma.core.BotConfig;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Random;
 
@@ -36,16 +36,16 @@ public final class SpringCameraController {
     private float lastAppliedPitch = Float.NaN;
     private long lastBotMoveMs = 0L;
 
-    public void setTarget(MinecraftClient client, Vec3d worldTarget, boolean allowOvershoot) {
+    public void setTarget(Minecraft client, Vec3 worldTarget, boolean allowOvershoot) {
         if (client == null || client.player == null || worldTarget == null) return;
-        float[] angles = GcdRotationHelper.computeLookAngles(client.player.getEyePos(), worldTarget);
+        float[] angles = GcdRotationHelper.computeLookAngles(client.player.getEyePosition(), worldTarget);
         setTargetAngles(client, angles[0], angles[1], allowOvershoot);
     }
 
-    public void setTargetAngles(MinecraftClient client, float yaw, float pitch, boolean allowOvershoot) {
+    public void setTargetAngles(Minecraft client, float yaw, float pitch, boolean allowOvershoot) {
         if (client == null || client.player == null) return;
-        float newYaw = MathHelper.wrapDegrees(yaw);
-        float newPitch = MathHelper.clamp(pitch, -89.5f, 89.5f);
+        float newYaw = Mth.wrapDegrees(yaw);
+        float newPitch = Mth.clamp(pitch, -89.5f, 89.5f);
 
         float delta = Math.abs(GcdRotationHelper.wrapAngleDelta(this.targetYaw, newYaw))
                 + Math.abs(newPitch - this.targetPitch);
@@ -55,7 +55,7 @@ public final class SpringCameraController {
         this.hasTarget = true;
 
         if (allowOvershoot && delta > 22.0f) {
-            float signY = GcdRotationHelper.wrapAngleDelta(client.player.getYaw(), newYaw) >= 0 ? 1.0f : -1.0f;
+            float signY = GcdRotationHelper.wrapAngleDelta(client.player.getYRot(), newYaw) >= 0 ? 1.0f : -1.0f;
             this.overshootYaw = signY * (1.2f + random.nextFloat() * 2.2f);
             this.overshootPitch = (random.nextFloat() - 0.5f) * 1.4f;
             this.overshootActive = true;
@@ -69,11 +69,11 @@ public final class SpringCameraController {
         this.overshootActive = false;
     }
 
-    public void tick(MinecraftClient client, BotConfig config, boolean microLookMode) {
+    public void tick(Minecraft client, BotConfig config, boolean microLookMode) {
         if (client == null || client.player == null || config == null) return;
 
-        float currentYaw = client.player.getYaw();
-        float currentPitch = client.player.getPitch();
+        float currentYaw = client.player.getYRot();
+        float currentPitch = client.player.getXRot();
 
         if (!hasTarget && !microLookMode) {
             yawVelocity *= 0.6f;
@@ -94,13 +94,13 @@ public final class SpringCameraController {
         }
 
         float desiredYaw = targetYaw + ambientYawBias;
-        float desiredPitch = MathHelper.clamp(targetPitch + ambientPitchBias, -89.5f, 89.5f);
+        float desiredPitch = Mth.clamp(targetPitch + ambientPitchBias, -89.5f, 89.5f);
 
         if (config.cameraOvershoot && overshootActive) {
             float distToGoal = Math.abs(GcdRotationHelper.wrapAngleDelta(currentYaw, targetYaw));
             if (distToGoal > 12.0f) {
                 desiredYaw += overshootYaw;
-                desiredPitch = MathHelper.clamp(desiredPitch + overshootPitch, -89.5f, 89.5f);
+                desiredPitch = Mth.clamp(desiredPitch + overshootPitch, -89.5f, 89.5f);
             } else {
                 // Smoothly decay overshoot for micro-correction lock
                 overshootYaw *= 0.55f;
@@ -112,7 +112,7 @@ public final class SpringCameraController {
         }
 
         // Spring constants tuned by GUI natural speed slider (0.0 slow -> 1.0 brisk)
-        double speed = MathHelper.clamp(config.naturalSpeed, 0.0, 1.0);
+        double speed = Mth.clamp(config.naturalSpeed, 0.0, 1.0);
         float stiffness = (float) (0.09 + speed * 0.24);
         float damping = (float) (0.58 + (1.0 - config.cameraSmoothness) * 0.14);
 
@@ -120,7 +120,7 @@ public final class SpringCameraController {
         float errPitch = desiredPitch - currentPitch;
 
         // Cubic Bezier-inspired acceleration shaping on small errors for silky settle
-        float normErr = MathHelper.clamp((float) Math.hypot(errYaw, errPitch) / 45.0f, 0.0f, 1.0f);
+        float normErr = Mth.clamp((float) Math.hypot(errYaw, errPitch) / 45.0f, 0.0f, 1.0f);
         float bezierScale = 3.0f * normErr * normErr - 2.0f * normErr * normErr * normErr;
         float gain = stiffness * (0.45f + 0.55f * bezierScale + (normErr < 0.1f ? 0.35f : 0.0f));
 
@@ -129,8 +129,8 @@ public final class SpringCameraController {
 
         // Cap maximum per-tick angular velocity so snaps never occur
         float maxStep = (float) (8.0 + speed * 14.0);
-        float stepYaw = MathHelper.clamp(yawVelocity, -maxStep, maxStep);
-        float stepPitch = MathHelper.clamp(pitchVelocity, -maxStep * 0.8f, maxStep * 0.8f);
+        float stepYaw = Mth.clamp(yawVelocity, -maxStep, maxStep);
+        float stepPitch = Mth.clamp(pitchVelocity, -maxStep * 0.8f, maxStep * 0.8f);
 
         // Apply authentic Minecraft mouse GCD quantization
         float gcd = GcdRotationHelper.getMouseGcd(client);
@@ -142,22 +142,22 @@ public final class SpringCameraController {
         }
 
         float finalYaw = currentYaw + stepYaw;
-        float finalPitch = MathHelper.clamp(currentPitch + stepPitch, -89.5f, 89.5f);
+        float finalPitch = Mth.clamp(currentPitch + stepPitch, -89.5f, 89.5f);
 
-        client.player.setYaw(finalYaw);
-        client.player.setPitch(finalPitch);
-        client.player.setHeadYaw(finalYaw);
+        client.player.setYRot(finalYaw);
+        client.player.setXRot(finalPitch);
+        client.player.setYHeadRot(finalYaw);
 
         this.lastAppliedYaw = finalYaw;
         this.lastAppliedPitch = finalPitch;
         this.lastBotMoveMs = System.currentTimeMillis();
     }
 
-    public boolean isLookingAt(MinecraftClient client, Vec3d worldTarget, float toleranceDeg) {
+    public boolean isLookingAt(Minecraft client, Vec3 worldTarget, float toleranceDeg) {
         if (client == null || client.player == null || worldTarget == null) return false;
-        float[] target = GcdRotationHelper.computeLookAngles(client.player.getEyePos(), worldTarget);
-        float dy = Math.abs(GcdRotationHelper.wrapAngleDelta(client.player.getYaw(), target[0]));
-        float dp = Math.abs(client.player.getPitch() - target[1]);
+        float[] target = GcdRotationHelper.computeLookAngles(client.player.getEyePosition(), worldTarget);
+        float dy = Math.abs(GcdRotationHelper.wrapAngleDelta(client.player.getYRot(), target[0]));
+        float dp = Math.abs(client.player.getXRot() - target[1]);
         return dy <= toleranceDeg && dp <= toleranceDeg;
     }
 
@@ -173,10 +173,10 @@ public final class SpringCameraController {
         return lastBotMoveMs;
     }
 
-    public void syncFromPlayer(MinecraftClient client) {
+    public void syncFromPlayer(Minecraft client) {
         if (client == null || client.player == null) return;
-        this.lastAppliedYaw = client.player.getYaw();
-        this.lastAppliedPitch = client.player.getPitch();
+        this.lastAppliedYaw = client.player.getYRot();
+        this.lastAppliedPitch = client.player.getXRot();
         this.yawVelocity = 0.0f;
         this.pitchVelocity = 0.0f;
     }

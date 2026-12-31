@@ -3,14 +3,14 @@ package dev.autonoma.core;
 import dev.autonoma.modules.StorageDumpModule;
 import dev.autonoma.util.InventoryHelper;
 import dev.autonoma.util.ItemFilter;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /**
  * Coordinates automatic multi-step task chaining:
  * e.g. Mining -> Inventory Full -> Deposit Valuables -> Dump Trash -> Return to exact checkpoint & resume.
  */
 public final class TaskChainController {
-    public boolean shouldTriggerStorageChain(MinecraftClient client, BotConfig config, String activeModuleId) {
+    public boolean shouldTriggerStorageChain(Minecraft client, BotConfig config, String activeModuleId) {
         if (!config.autoChainStorage) return false;
         if ("storage".equals(activeModuleId)) return false;
         if (config.storageChests.isEmpty() && config.dropZone == null) return false;
@@ -23,18 +23,18 @@ public final class TaskChainController {
         return storable > 0 || dumpable > 0;
     }
 
-    public void beginStorageChain(MinecraftClient client, BotContext ctx,
+    public void beginStorageChain(Minecraft client, BotContext ctx,
                                   String currentModuleId, StorageDumpModule storageModule) {
         ctx.suspendedModuleId = currentModuleId;
-        ctx.returnCheckpoint = client.player.getBlockPos().toImmutable();
+        ctx.returnCheckpoint = client.player.blockPosition().immutable();
         storageModule.configureMode(StorageDumpModule.Mode.STORE_AND_DUMP, null);
         AutonomaLog.info("TaskChain: menyimpan checkpoint di " + ctx.returnCheckpoint.toShortString() + " -> Storage/Dump");
     }
 
-    public void beginRestockChain(MinecraftClient client, BotContext ctx,
+    public void beginRestockChain(Minecraft client, BotContext ctx,
                                   String currentModuleId, StorageDumpModule storageModule, String itemPattern) {
         ctx.suspendedModuleId = currentModuleId;
-        ctx.returnCheckpoint = client.player.getBlockPos().toImmutable();
+        ctx.returnCheckpoint = client.player.blockPosition().immutable();
         ctx.lastRestockPattern = itemPattern;
         storageModule.configureMode(StorageDumpModule.Mode.RESTOCK, itemPattern);
         AutonomaLog.info("TaskChain: restock '" + itemPattern + "' dari Chest Suplai");

@@ -7,14 +7,14 @@ import dev.autonoma.human.SpringCameraController;
 import dev.autonoma.util.InventoryHelper;
 import dev.autonoma.util.SafeTickHelper;
 import dev.autonoma.util.WorldUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Collections;
 import java.util.List;
@@ -37,10 +37,10 @@ public final class PathFollower {
     private int failedAttempts = 0;
     private int validationTickCounter = 0;
 
-    public boolean requestGoal(MinecraftClient client, BotConfig config, BlockPos goal,
+    public boolean requestGoal(Minecraft client, BotConfig config, BlockPos goal,
                                double radius, boolean allowBreak, boolean allowPlace) {
         if (!SafeTickHelper.isInWorld(client) || goal == null) return false;
-        this.activeGoal = goal.toImmutable();
+        this.activeGoal = goal.immutable();
         this.activeGoalRadius = Math.max(0.8, radius);
         this.allowBreak = allowBreak;
         this.allowPlace = allowPlace;
@@ -54,9 +54,9 @@ public final class PathFollower {
         return true;
     }
 
-    private void dispatchSearch(MinecraftClient client, BotConfig config) {
-        BlockPos start = client.player.getBlockPos();
-        WorldSnapshot snap = WorldSnapshot.capture(client.world, start, activeGoal, 18, 12);
+    private void dispatchSearch(Minecraft client, BotConfig config) {
+        BlockPos start = client.player.blockPosition();
+        WorldSnapshot snap = WorldSnapshot.capture(client.level, start, activeGoal, 18, 12);
         double digSpeed = 1.0 + config.naturalSpeed * 0.5;
         pathfinder.submit(snap, start, activeGoal, activeGoalRadius,
                 allowBreak, allowPlace, config.humanAllowSprint,
@@ -71,15 +71,15 @@ public final class PathFollower {
         FAILED
     }
 
-    public FollowState tick(MinecraftClient client, BotConfig config,
+    public FollowState tick(Minecraft client, BotConfig config,
                             SpringCameraController camera, HumanInputDriver input) {
         if (!SafeTickHelper.isInWorld(client) || activeGoal == null) {
             return FollowState.IDLE;
         }
 
         // Check arrival immediately
-        Vec3d playerPos = client.player.getPos();
-        if (playerPos.distanceTo(Vec3d.ofCenter(activeGoal)) <= activeGoalRadius + 0.35) {
+        Vec3 playerPos = client.player.position();
+        if (playerPos.distanceTo(Vec3.atCenterOf(activeGoal)) <= activeGoalRadius + 0.35) {
             input.stopMovement(client);
             input.mineBlockTick(client, null, null, false);
             return FollowState.ARRIVED;
@@ -115,7 +115,7 @@ public final class PathFollower {
         validationTickCounter++;
         if (validationTickCounter >= 12) {
             validationTickCounter = 0;
-            if (!WorldSnapshot.isPathStillValid(client.world, currentPath, currentIndex)) {
+            if (!WorldSnapshot.isPathStillValid(client.level, currentPath, currentIndex)) {
                 dispatchSearch(client, config);
             }
         }
@@ -126,14 +126,14 @@ public final class PathFollower {
         }
 
         PathNode node = currentPath.get(currentIndex);
-        Vec3d nodeCenter = new Vec3d(node.x + 0.5, node.y, node.z + 0.5);
+        Vec3 nodeCenter = new Vec3(node.x + 0.5, node.y, node.z + 0.5);
         double hDist = WorldUtils.horizontalDistance(playerPos, nodeCenter);
         double vDiff = node.y - playerPos.y;
 
         if (hDist < 0.58 && Math.abs(vDiff) < 0.9) {
             currentIndex++;
             if (currentIndex >= currentPath.size()) {
-                if (playerPos.distanceTo(Vec3d.ofCenter(activeGoal)) <= activeGoalRadius + 1.1) {
+                if (playerPos.distanceTo(Vec3.atCenterOf(activeGoal)) <= activeGoalRadius + 1.1) {
                     input.stopMovement(client);
                     return FollowState.ARRIVED;
                 }
@@ -141,15 +141,15 @@ public final class PathFollower {
                 return FollowState.COMPUTING;
             }
             node = currentPath.get(currentIndex);
-            nodeCenter = new Vec3d(node.x + 0.5, node.y, node.z + 0.5);
+            nodeCenter = new Vec3(node.x + 0.5, node.y, node.z + 0.5);
             vDiff = node.y - playerPos.y;
         }
 
         // Open closed wooden doors along route naturally
         BlockPos feetBlock = node.toBlockPos();
-        BlockState feetState = client.world.getBlockState(feetBlock);
+        BlockState feetState = client.level.getBlockState(feetBlock);
         if (feetState.getBlock() instanceof DoorBlock && !feetState.get(DoorBlock.OPEN)) {
-            Vec3d doorTarget = Vec3d.ofCenter(feetBlock);
+            Vec3 doorTarget = Vec3.atCenterOf(feetBlock);
             camera.setTarget(client, doorTarget, false);
             if (camera.isLookingAt(client, doorTarget, 18.0f)) {
                 input.placeOrInteractBlock(client,
@@ -162,15 +162,15 @@ public final class PathFollower {
         // Handle BREAK_THROUGH obstacles
         if (node.moveType == MoveType.BREAK_THROUGH && node.blocksToBreak != null && !node.blocksToBreak.isEmpty()) {
             for (BlockPos bp : node.blocksToBreak) {
-                BlockState st = client.world.getBlockState(bp);
-                if (!st.isAir() && WorldUtils.isBreakable(client.world, bp)) {
+                BlockState st = client.level.getBlockState(bp);
+                if (!st.isAir() && WorldUtils.isBreakable(client.level, bp)) {
                     int toolInv = InventoryHelper.findBestToolSlot(
                             client.player.getInventory(), st, config.minDurabilityGuard, config.durabilityGuardEnabled);
                     if (toolInv >= 0) {
                         int hb = InventoryHelper.ensureInHotbar(client, toolInv, InventoryHelper.getSelectedHotbarSlot(client.player.getInventory()));
                         input.trySelectHotbarSlot(client, hb, config.naturalSpeed);
                     }
-                    Vec3d targetCenter = Vec3d.ofCenter(bp);
+                    Vec3 targetCenter = Vec3.atCenterOf(bp);
                     camera.setTarget(client, targetCenter, false);
                     if (camera.isLookingAt(client, targetCenter, 18.0f)) {
                         input.mineBlockTick(client, bp, Direction.UP, true);
@@ -186,15 +186,15 @@ public final class PathFollower {
 
         // Handle BRIDGE / PILLAR block placement with sneak safety
         if ((node.moveType == MoveType.BRIDGE || node.moveType == MoveType.PILLAR) && node.bridgePos != null) {
-            if (!WorldUtils.isSolidStandable(client.world, node.bridgePos)) {
+            if (!WorldUtils.isSolidStandable(client.level, node.bridgePos)) {
                 int blockInv = InventoryHelper.findBridgeBlockSlot(client.player.getInventory());
                 if (blockInv >= 0) {
                     int hb = InventoryHelper.ensureInHotbar(client, blockInv, InventoryHelper.findBestSwapHotbarSlot(client.player.getInventory()));
                     if (input.trySelectHotbarSlot(client, hb, config.naturalSpeed)) {
-                        Direction face = WorldUtils.bestPlacementFace(client.world, node.bridgePos);
+                        Direction face = WorldUtils.bestPlacementFace(client.level, node.bridgePos);
                         if (face != null) {
                             BlockPos support = node.bridgePos.offset(face);
-                            Vec3d aim = Vec3d.ofCenter(support).add(Vec3d.of(face.getOpposite().getVector()).multiply(0.5));
+                            Vec3 aim = Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getOpposite().getNormal()).multiply(0.5));
                             camera.setTarget(client, aim, false);
                             input.applyMovement(client, false, false, false, false,
                                     node.moveType == MoveType.PILLAR, false, true);
@@ -210,12 +210,12 @@ public final class PathFollower {
         }
 
         // Smooth camera orientation toward look-ahead point (2 nodes ahead for natural arcs)
-        Vec3d lookPoint = getLookAheadPoint(nodeCenter);
+        Vec3 lookPoint = getLookAheadPoint(nodeCenter);
         camera.setTarget(client, lookPoint, true);
 
         // Compute relative movement vectors (supports smooth strafing around corners)
         float[] targetAngles = GcdRotationHelper.computeLookAngles(playerPos, nodeCenter);
-        float yawDiff = MathHelper.wrapDegrees(targetAngles[0] - client.player.getYaw());
+        float yawDiff = Mth.wrapDegrees(targetAngles[0] - client.player.getYRot());
 
         boolean forward = Math.abs(yawDiff) < 75.0f;
         boolean back = Math.abs(yawDiff) > 130.0f;
@@ -223,16 +223,16 @@ public final class PathFollower {
         boolean right = yawDiff > 24.0f && yawDiff < 135.0f;
 
         boolean isStraightSafe = isStraightSafeAhead(client);
-        boolean nearLedge = WorldUtils.isNearLedge(client.world, playerPos);
-        boolean inWater = client.player.isTouchingWater();
+        boolean nearLedge = WorldUtils.isNearLedge(client.level, playerPos);
+        boolean inWater = client.player.isInWater();
 
         boolean jump = (node.moveType == MoveType.JUMP_UP && vDiff > 0.35 && hDist < 1.35)
                 || (inWater && vDiff >= -0.2)
                 || (client.player.horizontalCollision && !nearLedge)
-                || (config.humanAllowSprint && isStraightSafe && Math.abs(yawDiff) < 12.0f && hDist > 1.8 && client.player.isOnGround() && client.player.getHungerManager().getFoodLevel() > 6 && !nearLedge);
+                || (config.humanAllowSprint && isStraightSafe && Math.abs(yawDiff) < 12.0f && hDist > 1.8 && client.player.isOnGround() && client.player.getFoodData().getFoodLevel() > 6 && !nearLedge);
 
         boolean sprint = config.humanAllowSprint && forward && !nearLedge && isStraightSafe
-                && client.player.getHungerManager().getFoodLevel() > 6 && Math.abs(yawDiff) < 22.0f;
+                && client.player.getFoodData().getFoodLevel() > 6 && Math.abs(yawDiff) < 22.0f;
 
         boolean sneak = nearLedge && vDiff >= -0.5 && !inWater;
 
@@ -240,16 +240,16 @@ public final class PathFollower {
         return FollowState.WALKING;
     }
 
-    private Vec3d getLookAheadPoint(Vec3d fallback) {
+    private Vec3 getLookAheadPoint(Vec3 fallback) {
         int lookIdx = Math.min(currentPath.size() - 1, currentIndex + 2);
         if (lookIdx >= 0 && lookIdx < currentPath.size()) {
             PathNode n = currentPath.get(lookIdx);
-            return new Vec3d(n.x + 0.5, n.y + 1.35, n.z + 0.5);
+            return new Vec3(n.x + 0.5, n.y + 1.35, n.z + 0.5);
         }
         return fallback.add(0.0, 1.35, 0.0);
     }
 
-    private boolean isStraightSafeAhead(MinecraftClient client) {
+    private boolean isStraightSafeAhead(Minecraft client) {
         if (currentPath.size() - currentIndex < 4) return false;
         PathNode a = currentPath.get(currentIndex);
         PathNode b = currentPath.get(currentIndex + 1);
@@ -259,16 +259,16 @@ public final class PathFollower {
         }
         int dx1 = b.x - a.x, dz1 = b.z - a.z;
         int dx2 = c.x - b.x, dz2 = c.z - b.z;
-        return dx1 == dx2 && dz1 == dz2 && !WorldUtils.isNearLedge(client.world, Vec3d.ofCenter(b.toBlockPos()));
+        return dx1 == dx2 && dz1 == dz2 && !WorldUtils.isNearLedge(client.level, Vec3.atCenterOf(b.toBlockPos()));
     }
 
-    public void forceRepath(MinecraftClient client, BotConfig config) {
+    public void forceRepath(Minecraft client, BotConfig config) {
         if (activeGoal != null && SafeTickHelper.isInWorld(client)) {
             dispatchSearch(client, config);
         }
     }
 
-    public void clear(MinecraftClient client, HumanInputDriver input) {
+    public void clear(Minecraft client, HumanInputDriver input) {
         pathfinder.cancelActive();
         currentPath = Collections.emptyList();
         currentIndex = 0;
@@ -296,9 +296,9 @@ public final class PathFollower {
         return activeGoal;
     }
 
-    public double getRemainingDistance(MinecraftClient client) {
+    public double getRemainingDistance(Minecraft client) {
         if (activeGoal == null || !SafeTickHelper.isInWorld(client)) return 0.0;
-        return client.player.getPos().distanceTo(Vec3d.ofCenter(activeGoal));
+        return client.player.position().distanceTo(Vec3.atCenterOf(activeGoal));
     }
 
     public boolean hasActivePath() {

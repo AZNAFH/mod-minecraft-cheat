@@ -8,16 +8,15 @@ import dev.autonoma.util.BlockPosKey;
 import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.PoseStack;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -28,40 +27,40 @@ import java.util.List;
 public final class WorldOverlayRenderer {
 
     public void render(WorldRenderContext context, BotController controller) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (!SafeTickHelper.isInWorld(client)) return;
         BotConfig cfg = ConfigManager.getInstance().getConfig();
         if (!cfg.worldOverlayEnabled) return;
 
-        VertexConsumerProvider consumers = context.consumers();
-        MatrixStack matrices = context.matrixStack();
+        MultiBufferSource consumers = context.consumers();
+        PoseStack matrices = context.matrixStack();
         if (consumers == null || matrices == null) return;
 
-        Vec3d cam = context.camera().getPos();
+        Vec3 cam = context.camera().getPosition();
         String dim = SafeTickHelper.getCurrentDimension(client);
-        VertexConsumer lines = consumers.getBuffer(RenderLayer.getLines());
+        VertexConsumer lines = consumers.getBuffer(RenderType.lines());
 
-        matrices.push();
+        matrices.pushPose();
         matrices.translate(-cam.x, -cam.y, -cam.z);
-        MatrixStack.Entry entry = matrices.peek();
+        PoseStack.Pose entry = matrices.last();
 
         // 1. Storage Chests (Emerald Green)
         for (BlockPosKey key : cfg.storageChests) {
             if (key.sameDimension(dim)) {
-                drawBox(lines, entry, new Box(key.toBlockPos()), 0.20f, 0.90f, 0.55f, 0.85f);
+                drawBox(lines, entry, new AABB(key.toBlockPos()), 0.20f, 0.90f, 0.55f, 0.85f);
             }
         }
 
         // 2. Supply Chests (Cyan Blue)
         for (BlockPosKey key : cfg.supplyChests) {
             if (key.sameDimension(dim)) {
-                drawBox(lines, entry, new Box(key.toBlockPos()), 0.18f, 0.78f, 0.98f, 0.85f);
+                drawBox(lines, entry, new AABB(key.toBlockPos()), 0.18f, 0.78f, 0.98f, 0.85f);
             }
         }
 
         // 3. Drop Zone / Lava (Orange Red)
         if (cfg.dropZone != null && cfg.dropZone.sameDimension(dim)) {
-            drawBox(lines, entry, new Box(cfg.dropZone.toBlockPos()), 1.0f, 0.40f, 0.20f, 0.92f);
+            drawBox(lines, entry, new AABB(cfg.dropZone.toBlockPos()), 1.0f, 0.40f, 0.20f, 0.92f);
         }
 
         // 4. Mining Area Pos1–Pos2 (Gold Amber)
@@ -73,20 +72,20 @@ public final class WorldOverlayRenderer {
             double maxX = Math.max(cfg.areaPos1.x, cfg.areaPos2.x) + 1.0;
             double maxY = Math.max(cfg.areaPos1.y, cfg.areaPos2.y) + 1.0;
             double maxZ = Math.max(cfg.areaPos1.z, cfg.areaPos2.z) + 1.0;
-            drawBox(lines, entry, new Box(minX, minY, minZ, maxX, maxY, maxZ), 0.98f, 0.80f, 0.08f, 0.75f);
+            drawBox(lines, entry, new AABB(minX, minY, minZ, maxX, maxY, maxZ), 0.98f, 0.80f, 0.08f, 0.75f);
         }
 
         // 5. Active target block highlight (Bright White/Cyan)
         BlockPos active = controller.getActiveTargetPos();
         if (active != null) {
-            drawBox(lines, entry, new Box(active).expand(0.01), 0.95f, 0.98f, 1.0f, 0.95f);
+            drawBox(lines, entry, new AABB(active).inflate(0.01), 0.95f, 0.98f, 1.0f, 0.95f);
         }
 
         // 6. Registered Villagers (Violet Purple)
         for (BotConfig.VillagerRecord rec : cfg.registeredVillagers) {
-            VillagerEntity v = RaytraceTagger.findVillagerByUuid(client, rec.uuid);
+            Villager v = RaytraceTagger.findVillagerByUuid(client, rec.uuid);
             if (v != null && v.isAlive()) {
-                drawBox(lines, entry, v.getBoundingBox().expand(0.05), 0.78f, 0.45f, 0.98f, 0.88f);
+                drawBox(lines, entry, v.getBoundingBox().inflate(0.05), 0.78f, 0.45f, 0.98f, 0.88f);
             }
         }
 
@@ -102,10 +101,10 @@ public final class WorldOverlayRenderer {
                     0.18f, 0.88f, 0.80f, 0.78f);
         }
 
-        matrices.pop();
+        matrices.popPose();
     }
 
-    private void drawBox(VertexConsumer vc, MatrixStack.Entry entry, Box b,
+    private void drawBox(VertexConsumer vc, PoseStack.Pose entry, AABB b,
                          float r, float g, float bl, float a) {
         float x1 = (float) b.minX, y1 = (float) b.minY, z1 = (float) b.minZ;
         float x2 = (float) b.maxX, y2 = (float) b.maxY, z2 = (float) b.maxZ;
@@ -127,7 +126,7 @@ public final class WorldOverlayRenderer {
         drawLine(vc, entry, x1, y1, z2, x1, y2, z2, r, g, bl, a);
     }
 
-    private void drawLine(VertexConsumer vc, MatrixStack.Entry entry,
+    private void drawLine(VertexConsumer vc, PoseStack.Pose entry,
                           float x1, float y1, float z1, float x2, float y2, float z2,
                           float r, float g, float b, float a) {
         float dx = x2 - x1;
@@ -138,8 +137,7 @@ public final class WorldOverlayRenderer {
         float ny = len > 1e-5f ? dy / len : 1.0f;
         float nz = len > 1e-5f ? dz / len : 0.0f;
 
-        Matrix4f mat = entry.getPositionMatrix();
-        vc.vertex(mat, x1, y1, z1).color(r, g, b, a).normal(entry, nx, ny, nz);
-        vc.vertex(mat, x2, y2, z2).color(r, g, b, a).normal(entry, nx, ny, nz);
+        vc.addVertex(entry, x1, y1, z1).setColor(r, g, b, a).setNormal(entry, nx, ny, nz);
+        vc.addVertex(entry, x2, y2, z2).setColor(r, g, b, a).setNormal(entry, nx, ny, nz);
     }
 }

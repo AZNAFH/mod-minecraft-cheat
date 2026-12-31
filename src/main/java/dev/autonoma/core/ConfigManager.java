@@ -3,7 +3,7 @@ package dev.autonoma.core;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -43,7 +43,7 @@ public final class ConfigManager {
         return activeConfig;
     }
 
-    public void loadForWorld(MinecraftClient client) {
+    public void loadForWorld(Minecraft client) {
         String id = resolveProfileId(client);
         this.currentProfileId = id;
         Path file = getProfilePath(id);
@@ -111,13 +111,13 @@ public final class ConfigManager {
         return configDir.resolve(id + ".json");
     }
 
-    private String resolveProfileId(MinecraftClient client) {
+    private String resolveProfileId(Minecraft client) {
         if (client == null) return "default";
         String raw = "singleplayer";
-        if (client.getCurrentServerEntry() != null && client.getCurrentServerEntry().address != null) {
-            raw = "srv_" + client.getCurrentServerEntry().address;
-        } else if (client.getServer() != null && client.getServer().getSaveProperties() != null) {
-            raw = "sp_" + client.getServer().getSaveProperties().getLevelName();
+        if (client.getCurrentServer() != null && client.getCurrentServer().ip != null) {
+            raw = "srv_" + client.getCurrentServer().ip;
+        } else if (client.getSingleplayerServer() != null && client.getSingleplayerServer().getWorldData() != null) {
+            raw = "sp_" + client.getSingleplayerServer().getWorldData().getLevelName();
         }
         return raw.replaceAll("[^a-zA-Z0-9._-]", "_").toLowerCase();
     }

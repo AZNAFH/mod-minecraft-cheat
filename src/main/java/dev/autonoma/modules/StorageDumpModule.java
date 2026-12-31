@@ -11,16 +11,16 @@ import dev.autonoma.util.BlockPosKey;
 import dev.autonoma.util.InventoryHelper;
 import dev.autonoma.util.ItemFilter;
 import dev.autonoma.util.SafeTickHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Full Auto Storage, Multi-Chest Fallback, Drop-Zone Dumping, and Supply Restocking.
@@ -68,7 +68,7 @@ public final class StorageDumpModule implements AutomationModule {
     }
 
     @Override
-    public void start(MinecraftClient client, BotConfig config, BotContext ctx) {
+    public void start(Minecraft client, BotConfig config, BotContext ctx) {
         finished = false;
         activeTarget = null;
         storedStacks = 0;
@@ -85,10 +85,10 @@ public final class StorageDumpModule implements AutomationModule {
     }
 
     @Override
-    public void stop(MinecraftClient client, BotContext ctx, HumanInputDriver input) {
+    public void stop(Minecraft client, BotContext ctx, HumanInputDriver input) {
         activeTarget = null;
-        if (client != null && client.currentScreen instanceof GenericContainerScreen) {
-            client.player.closeHandledScreen();
+        if (client != null && client.screen instanceof ContainerScreen) {
+            client.player.closeContainer();
         }
     }
 
@@ -103,7 +103,7 @@ public final class StorageDumpModule implements AutomationModule {
     }
 
     @Override
-    public boolean tick(MinecraftClient client, BotConfig config, BotContext ctx,
+    public boolean tick(Minecraft client, BotConfig config, BotContext ctx,
                         PathFollower follower, SpringCameraController camera, HumanInputDriver input) {
         if (!SafeTickHelper.isInWorld(client) || finished) return false;
 
@@ -127,7 +127,7 @@ public final class StorageDumpModule implements AutomationModule {
         };
     }
 
-    private boolean tickStoreWalk(MinecraftClient client, BotConfig config, BotContext ctx,
+    private boolean tickStoreWalk(Minecraft client, BotConfig config, BotContext ctx,
                                   PathFollower follower, SpringCameraController camera, HumanInputDriver input) {
         if (config.storageChests.isEmpty()
                 || InventoryHelper.countCategoryInInventory(client.player.getInventory(), config, ItemFilter.Category.STORE) == 0) {
@@ -136,7 +136,7 @@ public final class StorageDumpModule implements AutomationModule {
         }
         if (ctx.storageChestCursor >= config.storageChests.size()) {
             ctx.storageChestCursor = 0;
-            SafeTickHelper.sendChat(client, "Semua Chest Penyimpanan penuh! Bot dijeda aman.", Formatting.RED);
+            SafeTickHelper.sendChat(client, "Semua Chest Penyimpanan penuh! Bot dijeda aman.", ChatFormatting.RED);
             ctx.paused = true;
             ctx.state = BotState.PAUSED;
             return false;
@@ -144,7 +144,7 @@ public final class StorageDumpModule implements AutomationModule {
 
         BlockPosKey chestKey = config.storageChests.get(ctx.storageChestCursor);
         activeTarget = chestKey.toBlockPos();
-        double dist = client.player.getEyePos().distanceTo(Vec3d.ofCenter(activeTarget));
+        double dist = client.player.getEyePosition().distanceTo(Vec3.atCenterOf(activeTarget));
         ctx.state = BotState.INVENTORY_MANAGEMENT;
         ctx.statusText = "Ke Chest Simpan #" + (ctx.storageChestCursor + 1);
         ctx.distanceToTarget = dist;
@@ -159,7 +159,7 @@ public final class StorageDumpModule implements AutomationModule {
 
         follower.clear(client, input);
         input.stopMovement(client);
-        Vec3d aim = Vec3d.ofCenter(activeTarget);
+        Vec3 aim = Vec3.atCenterOf(activeTarget);
         camera.setTarget(client, aim, false);
         if (camera.isLookingAt(client, aim, 16.0f)) {
             input.triggerReactionDelay(config.naturalSpeed, 260.0, 110.0);
@@ -168,15 +168,15 @@ public final class StorageDumpModule implements AutomationModule {
         return false;
     }
 
-    private boolean tickOpenContainerDelay(MinecraftClient client, BotConfig config, BotContext ctx,
+    private boolean tickOpenContainerDelay(Minecraft client, BotConfig config, BotContext ctx,
                                            SpringCameraController camera, HumanInputDriver input, Phase nextPhase) {
         if (!input.isReactionReady() || activeTarget == null) return false;
-        if (client.player.currentScreenHandler instanceof GenericContainerScreenHandler) {
+        if (client.player.containerMenu instanceof ChestMenu) {
             input.scheduleNextGuiClick(config.naturalSpeed);
             phase = nextPhase;
             return false;
         }
-        Vec3d aim = Vec3d.ofCenter(activeTarget);
+        Vec3 aim = Vec3.atCenterOf(activeTarget);
         camera.setTarget(client, aim, false);
         if (input.isClickReady()) {
             input.placeOrInteractBlock(client, new BlockHitResult(aim, Direction.UP, activeTarget, false), config.naturalSpeed);
@@ -184,21 +184,21 @@ public final class StorageDumpModule implements AutomationModule {
         return false;
     }
 
-    private boolean tickStoreTransfer(MinecraftClient client, BotConfig config, BotContext ctx, HumanInputDriver input) {
-        if (!(client.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
+    private boolean tickStoreTransfer(Minecraft client, BotConfig config, BotContext ctx, HumanInputDriver input) {
+        if (!(client.player.containerMenu instanceof ChestMenu handler)) {
             phase = Phase.STORE_WALK;
             return false;
         }
         if (!input.isClickReady()) return false;
 
-        int containerSlots = handler.getRows() * 9;
+        int containerSlots = handler.getRowCount() * 9;
         int totalSlots = handler.slots.size();
 
         // Refresh chest cache snapshot count for grinding goals
         for (BotConfig.GrindGoal g : config.grindGoals) {
             int found = 0;
             for (int i = 0; i < containerSlots; i++) {
-                ItemStack st = handler.getSlot(i).getStack();
+                ItemStack st = handler.getSlot(i).getItem();
                 if (!st.isEmpty() && ItemFilter.matchesPattern(ItemFilter.getItemId(st), g.itemId)) {
                     found += st.getCount();
                 }
@@ -208,22 +208,22 @@ public final class StorageDumpModule implements AutomationModule {
 
         // Move matching STORE items with non-uniform Gaussian timing
         for (int i = containerSlots; i < totalSlots; i++) {
-            ItemStack st = handler.getSlot(i).getStack();
+            ItemStack st = handler.getSlot(i).getItem();
             if (st.isEmpty()) continue;
             if (ItemFilter.classify(st, config) == ItemFilter.Category.STORE) {
                 if (!InventoryHelper.hasSpaceInContainer(handler, containerSlots, st)) {
-                    client.player.closeHandledScreen();
+                    client.player.closeContainer();
                     if (config.multiChestFallback) {
                         ctx.storageChestCursor++;
                         AutonomaLog.info("Chest penuh, pindah ke Chest Simpan #" + (ctx.storageChestCursor + 1));
                         phase = Phase.STORE_WALK;
                     } else {
-                        SafeTickHelper.sendChat(client, "Chest Penyimpanan penuh!", Formatting.RED);
+                        SafeTickHelper.sendChat(client, "Chest Penyimpanan penuh!", ChatFormatting.RED);
                         phase = Phase.DONE;
                     }
                     return false;
                 }
-                client.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, client.player);
+                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, client.player);
                 storedStacks++;
                 ctx.progressText = "Disimpan: " + storedStacks + " stack";
                 input.scheduleNextGuiClick(config.naturalSpeed);
@@ -231,23 +231,23 @@ public final class StorageDumpModule implements AutomationModule {
             }
         }
 
-        client.player.closeHandledScreen();
+        client.player.closeContainer();
         ctx.storageChestCursor = 0;
         phase = Phase.DUMP_WALK;
         return false;
     }
 
-    private boolean tickDumpWalk(MinecraftClient client, BotConfig config, BotContext ctx,
+    private boolean tickDumpWalk(Minecraft client, BotConfig config, BotContext ctx,
                                  PathFollower follower, SpringCameraController camera, HumanInputDriver input) {
         if (InventoryHelper.countCategoryInInventory(client.player.getInventory(), config, ItemFilter.Category.DUMP) == 0) {
             phase = Phase.DONE;
             finished = true;
-            SafeTickHelper.sendChat(client, "Storage selesai (Simpan: " + storedStacks + " stack, Buang: " + dumpedStacks + " stack).", Formatting.GREEN);
+            SafeTickHelper.sendChat(client, "Storage selesai (Simpan: " + storedStacks + " stack, Buang: " + dumpedStacks + " stack).", ChatFormatting.GREEN);
             return false;
         }
         if (config.dropZone != null) {
             activeTarget = config.dropZone.toBlockPos();
-            double dist = client.player.getEyePos().distanceTo(Vec3d.ofCenter(activeTarget));
+            double dist = client.player.getEyePosition().distanceTo(Vec3.atCenterOf(activeTarget));
             ctx.state = BotState.DUMPING;
             ctx.statusText = "Ke Titik Buang";
             ctx.distanceToTarget = dist;
@@ -260,8 +260,8 @@ public final class StorageDumpModule implements AutomationModule {
             }
             follower.clear(client, input);
             input.stopMovement(client);
-            camera.setTarget(client, Vec3d.ofCenter(activeTarget), false);
-            if (!camera.isLookingAt(client, Vec3d.ofCenter(activeTarget), 18.0f)) {
+            camera.setTarget(client, Vec3.atCenterOf(activeTarget), false);
+            if (!camera.isLookingAt(client, Vec3.atCenterOf(activeTarget), 18.0f)) {
                 return false;
             }
         }
@@ -270,15 +270,15 @@ public final class StorageDumpModule implements AutomationModule {
         return false;
     }
 
-    private boolean tickDumpThrow(MinecraftClient client, BotConfig config, BotContext ctx,
+    private boolean tickDumpThrow(Minecraft client, BotConfig config, BotContext ctx,
                                   SpringCameraController camera, HumanInputDriver input) {
         if (!input.isClickReady()) return false;
-        var handler = client.player.playerScreenHandler;
+        var handler = client.player.inventoryMenu;
         for (int i = 9; i <= 44; i++) {
-            ItemStack st = handler.getSlot(i).getStack();
+            ItemStack st = handler.getSlot(i).getItem();
             if (!st.isEmpty() && ItemFilter.classify(st, config) == ItemFilter.Category.DUMP) {
                 // button 1 = drop full stack cleanly
-                client.interactionManager.clickSlot(handler.syncId, i, 1, SlotActionType.THROW, client.player);
+                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 1, ClickType.THROW, client.player);
                 dumpedStacks++;
                 ctx.progressText = "Dibuang: " + dumpedStacks + " stack";
                 input.scheduleNextGuiClick(config.naturalSpeed);
@@ -287,11 +287,11 @@ public final class StorageDumpModule implements AutomationModule {
         }
         finished = true;
         phase = Phase.DONE;
-        SafeTickHelper.sendChat(client, "Storage/Dump selesai (Simpan: " + storedStacks + ", Buang: " + dumpedStacks + ").", Formatting.GREEN);
+        SafeTickHelper.sendChat(client, "Storage/Dump selesai (Simpan: " + storedStacks + ", Buang: " + dumpedStacks + ").", ChatFormatting.GREEN);
         return false;
     }
 
-    private boolean tickRestockWalk(MinecraftClient client, BotConfig config, BotContext ctx,
+    private boolean tickRestockWalk(Minecraft client, BotConfig config, BotContext ctx,
                                     PathFollower follower, SpringCameraController camera, HumanInputDriver input) {
         if (restockPattern == null || config.supplyChests.isEmpty()) {
             finished = true;
@@ -300,14 +300,14 @@ public final class StorageDumpModule implements AutomationModule {
         }
         if (ctx.supplyChestCursor >= config.supplyChests.size()) {
             ctx.supplyChestCursor = 0;
-            SafeTickHelper.sendChat(client, "Bahan suplai habis di semua Chest Suplai: " + restockPattern, Formatting.YELLOW);
+            SafeTickHelper.sendChat(client, "Bahan suplai habis di semua Chest Suplai: " + restockPattern, ChatFormatting.YELLOW);
             finished = true;
             phase = Phase.DONE;
             return false;
         }
 
         activeTarget = config.supplyChests.get(ctx.supplyChestCursor).toBlockPos();
-        double dist = client.player.getEyePos().distanceTo(Vec3d.ofCenter(activeTarget));
+        double dist = client.player.getEyePosition().distanceTo(Vec3.atCenterOf(activeTarget));
         ctx.state = BotState.RESTOCKING;
         ctx.statusText = "Ke Chest Suplai #" + (ctx.supplyChestCursor + 1);
         ctx.distanceToTarget = dist;
@@ -322,10 +322,10 @@ public final class StorageDumpModule implements AutomationModule {
 
         follower.clear(client, input);
         input.stopMovement(client);
-        Vec3d aim = Vec3d.ofCenter(activeTarget);
+        Vec3 aim = Vec3.atCenterOf(activeTarget);
         camera.setTarget(client, aim, false);
         if (camera.isLookingAt(client, aim, 16.0f)) {
-            if (client.player.currentScreenHandler instanceof GenericContainerScreenHandler) {
+            if (client.player.containerMenu instanceof ChestMenu) {
                 input.scheduleNextGuiClick(config.naturalSpeed);
                 phase = Phase.RESTOCK_TRANSFER;
             } else if (input.isClickReady()) {
@@ -335,25 +335,25 @@ public final class StorageDumpModule implements AutomationModule {
         return false;
     }
 
-    private boolean tickRestockTransfer(MinecraftClient client, BotConfig config, BotContext ctx, HumanInputDriver input) {
-        if (!(client.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
+    private boolean tickRestockTransfer(Minecraft client, BotConfig config, BotContext ctx, HumanInputDriver input) {
+        if (!(client.player.containerMenu instanceof ChestMenu handler)) {
             phase = Phase.RESTOCK_WALK;
             return false;
         }
         if (!input.isClickReady()) return false;
 
-        int containerSlots = handler.getRows() * 9;
+        int containerSlots = handler.getRowCount() * 9;
         int match = InventoryHelper.findFirstMatchingSlot(handler, 0, containerSlots, restockPattern);
         if (match >= 0 && InventoryHelper.countEmptyMainSlots(client.player.getInventory()) > 1) {
-            int taken = handler.getSlot(match).getStack().getCount();
-            client.interactionManager.clickSlot(handler.syncId, match, 0, SlotActionType.QUICK_MOVE, client.player);
+            int taken = handler.getSlot(match).getItem().getCount();
+            client.gameMode.handleInventoryMouseClick(handler.containerId, match, 0, ClickType.QUICK_MOVE, client.player);
             restockedCount += taken;
             ctx.progressText = "Diambil: " + restockedCount;
             input.scheduleNextGuiClick(config.naturalSpeed);
             return false;
         }
 
-        client.player.closeHandledScreen();
+        client.player.closeContainer();
         if (restockedCount == 0) {
             ctx.supplyChestCursor++;
             phase = Phase.RESTOCK_WALK;

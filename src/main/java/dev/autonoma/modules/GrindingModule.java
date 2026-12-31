@@ -12,16 +12,16 @@ import dev.autonoma.util.ItemFilter;
 import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
 import dev.autonoma.util.WorldUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.CropBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -52,7 +52,7 @@ public final class GrindingModule implements AutomationModule {
     }
 
     @Override
-    public void start(MinecraftClient client, BotConfig config, BotContext ctx) {
+    public void start(Minecraft client, BotConfig config, BotContext ctx) {
         goalIndex = 0;
         activeTarget = null;
         pendingReplantPos = null;
@@ -63,7 +63,7 @@ public final class GrindingModule implements AutomationModule {
     }
 
     @Override
-    public void stop(MinecraftClient client, BotContext ctx, HumanInputDriver input) {
+    public void stop(Minecraft client, BotContext ctx, HumanInputDriver input) {
         activeTarget = null;
         input.mineBlockTick(client, null, null, false);
     }
@@ -79,13 +79,13 @@ public final class GrindingModule implements AutomationModule {
     }
 
     @Override
-    public boolean tick(MinecraftClient client, BotConfig config, BotContext ctx,
+    public boolean tick(Minecraft client, BotConfig config, BotContext ctx,
                         PathFollower follower, SpringCameraController camera, HumanInputDriver input) {
         if (!SafeTickHelper.isInWorld(client) || finished) return false;
 
         // Return to checkpoint after storage dump
         if (ctx.returnCheckpoint != null && config.autoReturnToCheckpoint) {
-            double d = client.player.getPos().distanceTo(Vec3d.ofCenter(ctx.returnCheckpoint));
+            double d = client.player.position().distanceTo(Vec3.atCenterOf(ctx.returnCheckpoint));
             if (d > 3.5) {
                 ctx.state = BotState.WALKING;
                 ctx.statusText = "Kembali ke area grinding";
@@ -113,7 +113,7 @@ public final class GrindingModule implements AutomationModule {
         ctx.state = BotState.GRINDING;
 
         if (currentCount >= goal.targetAmount) {
-            SafeTickHelper.sendChat(client, "Target grinding tercapai: " + niceName + " (" + currentCount + ")", Formatting.GREEN);
+            SafeTickHelper.sendChat(client, "Target grinding tercapai: " + niceName + " (" + currentCount + ")", ChatFormatting.GREEN);
             goalIndex++;
             activeTarget = null;
             if (goalIndex >= config.grindGoals.size()) {
@@ -135,7 +135,7 @@ public final class GrindingModule implements AutomationModule {
         if (drop != null && InventoryHelper.countEmptyMainSlots(client.player.getInventory()) > 0) {
             double dist = client.player.distanceTo(drop);
             if (dist > 1.2) {
-                activeTarget = drop.getBlockPos();
+                activeTarget = drop.blockPosition();
                 ctx.statusText = "Mengambil drop";
                 ctx.distanceToTarget = dist;
                 follower.requestGoal(client, config, activeTarget, 1.0, false, false);
@@ -146,22 +146,22 @@ public final class GrindingModule implements AutomationModule {
 
         // Step 3: Locate nearest source block / mature crop
         if (activeTarget == null || !isTargetSourceValid(client, goal.itemId, activeTarget)) {
-            if (activeTarget != null && client.world.getBlockState(activeTarget).isAir()) {
-                pendingReplantPos = activeTarget.toImmutable();
+            if (activeTarget != null && client.level.getBlockState(activeTarget).isAir()) {
+                pendingReplantPos = activeTarget.immutable();
                 pendingReplantBlockId = goal.itemId;
             }
             activeTarget = findNearestSource(client, goal.itemId);
             if (activeTarget == null) {
                 ctx.statusText = "Mencari sumber " + niceName;
                 SafeTickHelper.sendThrottledChat(client, "grind_none_" + goal.itemId, 8000L,
-                        "Belum menemukan sumber blok untuk: " + niceName, Formatting.YELLOW);
+                        "Belum menemukan sumber blok untuk: " + niceName, ChatFormatting.YELLOW);
                 return false;
             }
             input.triggerReactionDelay(config.naturalSpeed, 160.0, 60.0);
             follower.clear(client, input);
         }
 
-        double dist = client.player.getEyePos().distanceTo(Vec3d.ofCenter(activeTarget));
+        double dist = client.player.getEyePosition().distanceTo(Vec3.atCenterOf(activeTarget));
         ctx.distanceToTarget = dist;
         boolean hasLos = RaytraceTagger.hasLineOfSight(client, activeTarget);
 
@@ -172,7 +172,7 @@ public final class GrindingModule implements AutomationModule {
             }
             PathFollower.FollowState fs = follower.tick(client, config, camera, input);
             if (fs == PathFollower.FollowState.FAILED) {
-                skipped.add(activeTarget.toImmutable());
+                skipped.add(activeTarget.immutable());
                 activeTarget = null;
             }
             return fs == PathFollower.FollowState.WALKING;
@@ -181,14 +181,14 @@ public final class GrindingModule implements AutomationModule {
         // Break/harvest naturally
         follower.clear(client, input);
         input.stopMovement(client);
-        BlockState st = client.world.getBlockState(activeTarget);
+        BlockState st = client.level.getBlockState(activeTarget);
         int toolInv = InventoryHelper.findBestToolSlot(
                 client.player.getInventory(), st, config.minDurabilityGuard, config.durabilityGuardEnabled);
         if (toolInv >= 0) {
             int hb = InventoryHelper.ensureInHotbar(client, toolInv, InventoryHelper.getSelectedHotbarSlot(client.player.getInventory()));
             input.trySelectHotbarSlot(client, hb, config.naturalSpeed);
         }
-        Vec3d aim = Vec3d.ofCenter(activeTarget);
+        Vec3 aim = Vec3.atCenterOf(activeTarget);
         camera.setTarget(client, aim, false);
         ctx.statusText = "Memanen " + niceName;
         if (input.isReactionReady() && camera.isLookingAt(client, aim, 18.0f)) {
@@ -199,15 +199,15 @@ public final class GrindingModule implements AutomationModule {
         return false;
     }
 
-    private boolean handleReplant(MinecraftClient client, BotConfig config,
+    private boolean handleReplant(Minecraft client, BotConfig config,
                                   SpringCameraController camera, HumanInputDriver input) {
         BlockPos pos = pendingReplantPos;
-        if (!SafeTickHelper.isChunkLoaded(client.world, pos) || !client.world.getBlockState(pos).isAir()) {
+        if (!SafeTickHelper.isChunkLoaded(client.level, pos) || !client.level.getBlockState(pos).isAir()) {
             pendingReplantPos = null;
             return false;
         }
-        BlockPos ground = pos.down();
-        if (!WorldUtils.isSolidStandable(client.world, ground)) {
+        BlockPos ground = pos.below();
+        if (!WorldUtils.isSolidStandable(client.level, ground)) {
             pendingReplantPos = null;
             return false;
         }
@@ -216,13 +216,13 @@ public final class GrindingModule implements AutomationModule {
             pendingReplantPos = null;
             return false;
         }
-        if (client.player.getEyePos().distanceTo(Vec3d.ofCenter(ground)) > 4.6) {
+        if (client.player.getEyePosition().distanceTo(Vec3.atCenterOf(ground)) > 4.6) {
             pendingReplantPos = null;
             return false;
         }
         int hb = InventoryHelper.ensureInHotbar(client, seedSlot, InventoryHelper.findBestSwapHotbarSlot(client.player.getInventory()));
         if (input.trySelectHotbarSlot(client, hb, config.naturalSpeed)) {
-            Vec3d aim = Vec3d.ofCenter(ground).add(0, 0.5, 0);
+            Vec3 aim = Vec3.atCenterOf(ground).add(0, 0.5, 0);
             camera.setTarget(client, aim, false);
             if (camera.isLookingAt(client, aim, 20.0f)) {
                 input.placeOrInteractBlock(client, new BlockHitResult(aim, Direction.UP, ground, false), config.naturalSpeed);
@@ -232,46 +232,46 @@ public final class GrindingModule implements AutomationModule {
         return true;
     }
 
-    private int countProgress(MinecraftClient client, BotConfig config, BotContext ctx, String itemPattern) {
+    private int countProgress(Minecraft client, BotConfig config, BotContext ctx, String itemPattern) {
         int inv = InventoryHelper.countItemByPattern(client.player.getInventory(), itemPattern);
         int stored = config.countStoredInChests ? ctx.chestCachedCounts.getOrDefault(itemPattern, 0) : 0;
         return inv + stored;
     }
 
-    private ItemEntity findNearestMatchingDrop(MinecraftClient client, String goalPattern, double radius) {
-        Box box = client.player.getBoundingBox().expand(radius);
-        List<ItemEntity> items = client.world.getEntitiesByClass(ItemEntity.class, box,
-                e -> e.isAlive() && ItemFilter.matchesPattern(ItemFilter.getItemId(e.getStack()), goalPattern));
+    private ItemEntity findNearestMatchingDrop(Minecraft client, String goalPattern, double radius) {
+        AABB box = client.player.getBoundingBox().inflate(radius);
+        List<ItemEntity> items = client.level.getEntitiesOfClass(ItemEntity.class, box,
+                e -> e.isAlive() && ItemFilter.matchesPattern(ItemFilter.getItemId(e.getItem()), goalPattern));
         return items.stream().min(Comparator.comparingDouble(client.player::squaredDistanceTo)).orElse(null);
     }
 
-    private BlockPos findNearestSource(MinecraftClient client, String itemId) {
+    private BlockPos findNearestSource(Minecraft client, String itemId) {
         // Map common derived drops back to block IDs when appropriate
         String blockPattern = itemId;
         if (itemId.equals("minecraft:cobblestone")) blockPattern = "minecraft:stone";
         else if (itemId.equals("minecraft:cobbled_deepslate")) blockPattern = "minecraft:deepslate";
 
         List<BlockPos> matches = WorldUtils.findMatchingBlocks(
-                client.world, client.player.getBlockPos(), 24, 14, List.of(blockPattern, itemId), 20);
+                client.level, client.player.blockPosition(), 24, 14, List.of(blockPattern, itemId), 20);
         for (BlockPos bp : matches) {
             if (skipped.contains(bp)) continue;
-            BlockState st = client.world.getBlockState(bp);
-            if (st.getBlock() instanceof CropBlock crop && !crop.isMature(st)) {
+            BlockState st = client.level.getBlockState(bp);
+            if (st.getBlock() instanceof CropBlock crop && !crop.isMaxAge(st)) {
                 continue;
             }
-            if (WorldUtils.isBreakable(client.world, bp)) {
+            if (WorldUtils.isBreakable(client.level, bp)) {
                 return bp;
             }
         }
         return null;
     }
 
-    private boolean isTargetSourceValid(MinecraftClient client, String itemId, BlockPos pos) {
-        if (!SafeTickHelper.isChunkLoaded(client.world, pos) || skipped.contains(pos)) return false;
-        BlockState st = client.world.getBlockState(pos);
-        if (st.isAir() || !WorldUtils.isBreakable(client.world, pos)) return false;
+    private boolean isTargetSourceValid(Minecraft client, String itemId, BlockPos pos) {
+        if (!SafeTickHelper.isChunkLoaded(client.level, pos) || skipped.contains(pos)) return false;
+        BlockState st = client.level.getBlockState(pos);
+        if (st.isAir() || !WorldUtils.isBreakable(client.level, pos)) return false;
         String bid = WorldUtils.getBlockId(st);
-        if (st.getBlock() instanceof CropBlock crop && !crop.isMature(st)) return false;
+        if (st.getBlock() instanceof CropBlock crop && !crop.isMaxAge(st)) return false;
         return ItemFilter.matchesPattern(bid, itemId)
                 || (itemId.equals("minecraft:cobblestone") && bid.equals("minecraft:stone"))
                 || (itemId.equals("minecraft:cobbled_deepslate") && bid.equals("minecraft:deepslate"));

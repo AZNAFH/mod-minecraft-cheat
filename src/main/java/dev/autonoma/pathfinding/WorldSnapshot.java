@@ -2,18 +2,18 @@ package dev.autonoma.pathfinding;
 
 import dev.autonoma.util.SafeTickHelper;
 import dev.autonoma.util.WorldUtils;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.DoorBlock;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.block.LadderBlock;
-import net.minecraft.block.VineBlock;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.LightType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.VineBlock;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
 
 /**
  * Thread-safe bounded snapshot of block navigation metadata captured on the main client thread.
@@ -62,7 +62,7 @@ public final class WorldSnapshot {
      * Captures a compact bounding volume covering start & goal plus padding on the main thread.
      * Volume is capped gracefully to prevent FPS spikes or excessive RAM allocation.
      */
-    public static WorldSnapshot capture(ClientWorld world, BlockPos start, BlockPos goal, int padH, int padV) {
+    public static WorldSnapshot capture(ClientLevel world, BlockPos start, BlockPos goal, int padH, int padV) {
         int clampedPadH = Math.min(20, Math.max(8, padH));
         int clampedPadV = Math.min(14, Math.max(6, padV));
 
@@ -70,8 +70,8 @@ public final class WorldSnapshot {
         int maxX = Math.max(start.getX(), goal.getX()) + clampedPadH;
         int minZ = Math.min(start.getZ(), goal.getZ()) - clampedPadH;
         int maxZ = Math.max(start.getZ(), goal.getZ()) + clampedPadH;
-        int minY = Math.max(world.getBottomY(), Math.min(start.getY(), goal.getY()) - clampedPadV);
-        int maxY = Math.min(world.getTopYInclusive(), Math.max(start.getY(), goal.getY()) + clampedPadV);
+        int minY = Math.max(world.getMinY(), Math.min(start.getY(), goal.getY()) - clampedPadV);
+        int maxY = Math.min(world.getMaxY() - 1, Math.max(start.getY(), goal.getY()) + clampedPadV);
 
         // Enforce maximum horizontal span (~96x96) to stay fast & bounded in memory
         int centerX = (start.getX() + goal.getX()) / 2;
@@ -87,16 +87,16 @@ public final class WorldSnapshot {
         }
         if (maxY - minY > 44) {
             int cy = (start.getY() + goal.getY()) / 2;
-            minY = Math.max(world.getBottomY(), cy - 22);
-            maxY = Math.min(world.getTopYInclusive(), cy + 22);
+            minY = Math.max(world.getMinY(), cy - 22);
+            maxY = Math.min(world.getMaxY() - 1, cy + 22);
         }
 
-        WorldSnapshot snap = new WorldSnapshot(minX, minY, minZ, maxX, maxY, maxZ, world.getBottomY());
-        BlockPos.Mutable m = new BlockPos.Mutable();
+        WorldSnapshot snap = new WorldSnapshot(minX, minY, minZ, maxX, maxY, maxZ, world.getMinY());
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                boolean loaded = world.isChunkLoaded(x >> 4, z >> 4);
+                boolean loaded = world.hasChunk(x >> 4, z >> 4);
                 if (!loaded) continue;
                 for (int y = minY; y <= maxY; y++) {
                     m.set(x, y, z);
@@ -106,8 +106,8 @@ public final class WorldSnapshot {
 
                     Block b = state.getBlock();
                     FluidState fs = state.getFluidState();
-                    boolean isLava = fs.isOf(Fluids.LAVA) || fs.isOf(Fluids.FLOWING_LAVA) || b == Blocks.LAVA;
-                    boolean isWater = fs.isOf(Fluids.WATER) || fs.isOf(Fluids.FLOWING_WATER);
+                    boolean isLava = fs.is(Fluids.LAVA) || fs.is(Fluids.FLOWING_LAVA) || b == Blocks.LAVA;
+                    boolean isWater = fs.is(Fluids.WATER) || fs.is(Fluids.FLOWING_WATER);
 
                     if (isLava || WorldUtils.isHazardBlock(state)) {
                         f |= FLAG_HAZARD;
@@ -123,14 +123,14 @@ public final class WorldSnapshot {
                     }
                     if (state.isAir()) {
                         f |= FLAG_PASSABLE;
-                    } else if (!(b instanceof FluidBlock)) {
+                    } else if (!(b instanceof LiquidBlock)) {
                         boolean hasCollision = !state.getCollisionShape(world, m).isEmpty();
                         if (hasCollision && (f & FLAG_HAZARD) == 0) {
                             f |= FLAG_SOLID;
                         } else if ((f & FLAG_HAZARD) == 0) {
                             f |= FLAG_PASSABLE;
                         }
-                        float h = state.getHardness(world, m);
+                        float h = state.getDestroySpeed(world, m);
                         if (h >= 0.0f && h < 45.0f) {
                             f |= FLAG_BREAKABLE;
                             snap.hardness[idx] = h;
@@ -142,7 +142,7 @@ public final class WorldSnapshot {
                     }
 
                     snap.flags[idx] = f;
-                    snap.light[idx] = (byte) world.getLightLevel(LightType.BLOCK, m);
+                    snap.light[idx] = (byte) world.getBrightness(LightLayer.BLOCK, m);
                 }
             }
         }
@@ -212,7 +212,7 @@ public final class WorldSnapshot {
      * Checks whether a previously computed path still holds against live client world mutations
      * (falling gravel/sand, placed blocks, closed hazards, unloaded chunks).
      */
-    public static boolean isPathStillValid(ClientWorld world, java.util.List<PathNode> nodes, int fromIndex) {
+    public static boolean isPathStillValid(ClientLevel world, java.util.List<PathNode> nodes, int fromIndex) {
         if (world == null || nodes == null || fromIndex >= nodes.size()) return false;
         int end = Math.min(nodes.size(), fromIndex + 10);
         for (int i = fromIndex; i < end; i++) {
@@ -220,12 +220,12 @@ public final class WorldSnapshot {
             BlockPos p = n.toBlockPos();
             if (!SafeTickHelper.isChunkLoaded(world, p)) return false;
             if (WorldUtils.isHazardBlock(world.getBlockState(p))
-                    || WorldUtils.isHazardBlock(world.getBlockState(p.up()))
-                    || WorldUtils.isHazardBlock(world.getBlockState(p.down()))) {
+                    || WorldUtils.isHazardBlock(world.getBlockState(p.above()))
+                    || WorldUtils.isHazardBlock(world.getBlockState(p.below()))) {
                 return false;
             }
             if (n.moveType != MoveType.BREAK_THROUGH && n.moveType != MoveType.BRIDGE && n.moveType != MoveType.PILLAR) {
-                if (!WorldUtils.isPassable(world, p) || !WorldUtils.isPassable(world, p.up())) {
+                if (!WorldUtils.isPassable(world, p) || !WorldUtils.isPassable(world, p.above())) {
                     return false;
                 }
             }

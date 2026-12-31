@@ -1,6 +1,6 @@
 package dev.autonoma.pathfinding;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -25,8 +25,8 @@ public final class PathRequest {
                        boolean allowBreak, boolean allowPlace, boolean allowSprint,
                        int maxNodes, int maxDrop, long timeBudgetMs, double digSpeedFactor) {
         this.requestId = requestId;
-        this.start = start.toImmutable();
-        this.goal = goal.toImmutable();
+        this.start = start.immutable();
+        this.goal = goal.immutable();
         this.goalRadius = Math.max(0.5, goalRadius);
         this.allowBreak = allowBreak;
         this.allowPlace = allowPlace;

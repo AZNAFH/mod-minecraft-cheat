@@ -1,10 +1,10 @@
 package dev.autonoma.util;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,39 +17,39 @@ public final class SafeTickHelper {
 
     private SafeTickHelper() {}
 
-    public static boolean isInWorld(MinecraftClient client) {
+    public static boolean isInWorld(Minecraft client) {
         return client != null
                 && client.player != null
-                && client.world != null
-                && client.interactionManager != null
-                && client.getNetworkHandler() != null;
+                && client.level != null
+                && client.gameMode != null
+                && client.getConnection() != null;
     }
 
-    public static String getCurrentDimension(MinecraftClient client) {
-        if (client == null || client.world == null) {
+    public static String getCurrentDimension(Minecraft client) {
+        if (client == null || client.level == null) {
             return "minecraft:overworld";
         }
-        return client.world.getRegistryKey().getValue().toString();
+        return client.level.dimension().location().toString();
     }
 
-    public static boolean isChunkLoaded(ClientWorld world, BlockPos pos) {
+    public static boolean isChunkLoaded(ClientLevel world, BlockPos pos) {
         if (world == null || pos == null) return false;
-        return world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+        return world.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
-    public static void sendChat(MinecraftClient client, String message, Formatting color) {
+    public static void sendChat(Minecraft client, String message, ChatFormatting color) {
         if (client == null || client.player == null || message == null) return;
-        Text prefixed = Text.literal("[Autonoma] ").formatted(Formatting.AQUA)
-                .append(Text.literal(message).formatted(color != null ? color : Formatting.WHITE));
-        client.player.sendMessage(prefixed, false);
+        Component prefixed = Component.literal("[Autonoma] ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(message).withStyle(color != null ? color : ChatFormatting.WHITE));
+        client.player.displayClientMessage(prefixed, false);
     }
 
-    public static void sendActionBar(MinecraftClient client, String message, Formatting color) {
+    public static void sendActionBar(Minecraft client, String message, ChatFormatting color) {
         if (client == null || client.player == null || message == null) return;
-        client.player.sendMessage(Text.literal(message).formatted(color != null ? color : Formatting.WHITE), true);
+        client.player.displayClientMessage(Component.literal(message).withStyle(color != null ? color : ChatFormatting.WHITE), true);
     }
 
-    public static void sendThrottledChat(MinecraftClient client, String key, long cooldownMs, String message, Formatting color) {
+    public static void sendThrottledChat(Minecraft client, String key, long cooldownMs, String message, ChatFormatting color) {
         long now = System.currentTimeMillis();
         Long prev = LAST_NOTICE_MS.get(key);
         if (prev != null && (now - prev) < cooldownMs) {

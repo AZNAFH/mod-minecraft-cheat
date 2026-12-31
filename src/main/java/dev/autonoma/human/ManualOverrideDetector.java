@@ -2,8 +2,8 @@ package dev.autonoma.human;
 
 import dev.autonoma.core.BotConfig;
 import dev.autonoma.util.SafeTickHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -18,14 +18,14 @@ public final class ManualOverrideDetector {
     private double prevCursorX = Double.NaN;
     private double prevCursorY = Double.NaN;
 
-    public boolean pollUserIntervention(MinecraftClient client, BotConfig config,
+    public boolean pollUserIntervention(Minecraft client, BotConfig config,
                                         SpringCameraController camera, HumanInputDriver input,
                                         boolean botActive) {
         if (!SafeTickHelper.isInWorld(client) || !config.manualOverrideEnabled) {
             overrideActive = false;
             return false;
         }
-        if (client.currentScreen != null) {
+        if (client.screen != null) {
             // While GUI screen is open, skip mouse intervention triggers
             prevCursorX = Double.NaN;
             prevCursorY = Double.NaN;
@@ -46,8 +46,8 @@ public final class ManualOverrideDetector {
         }
 
         // 2. Check genuine player yaw/pitch delta outside SpringCameraController output
-        float curYaw = client.player.getYaw();
-        float curPitch = client.player.getPitch();
+        float curYaw = client.player.getYRot();
+        float curPitch = client.player.getXRot();
         if (botActive && !Float.isNaN(prevYaw)) {
             float refYaw = Float.isNaN(camera.getLastAppliedYaw()) ? prevYaw : camera.getLastAppliedYaw();
             float refPitch = Float.isNaN(camera.getLastAppliedPitch()) ? prevPitch : camera.getLastAppliedPitch();
@@ -89,7 +89,7 @@ public final class ManualOverrideDetector {
         return idleMs >= Math.max(2, config.manualOverrideResumeSeconds) * 1000L;
     }
 
-    public void clearOverride(MinecraftClient client, SpringCameraController camera) {
+    public void clearOverride(Minecraft client, SpringCameraController camera) {
         overrideActive = false;
         camera.syncFromPlayer(client);
         prevYaw = Float.NaN;
@@ -108,6 +108,6 @@ public final class ManualOverrideDetector {
     }
 
     private boolean isKeyDown(long window, int glfwKey) {
-        return InputUtil.isKeyPressed(window, glfwKey);
+        return InputConstants.isKeyDown(window, glfwKey);
     }
 }

@@ -1,11 +1,11 @@
 package dev.autonoma.util;
 
 import dev.autonoma.core.BotConfig;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +30,7 @@ public final class ItemFilter {
 
     public static String getItemId(Item item) {
         if (item == null || item == Items.AIR) return "";
-        Identifier id = Registries.ITEM.getId(item);
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         return id != null ? id.toString() : "";
     }
 
