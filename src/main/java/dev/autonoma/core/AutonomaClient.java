@@ -41,17 +41,17 @@ public final class AutonomaClient implements ClientModInitializer {
 
         String category = "category.autonoma.general";
         keyOpenGui = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.autonoma.open_gui", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
+                "key.autonoma.open_gui", InputConstants.Type.KEYSYM, InputConstants.KEY_RSHIFT, category));
         keyOpenGuiFallback = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.autonoma.open_gui_fallback", InputConstants.Type.KEYBOARD, InputConstants.KEY_U, category));
+                "key.autonoma.open_gui_fallback", InputConstants.Type.KEYSYM, InputConstants.KEY_U, category));
         keyPanic = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.autonoma.panic", InputConstants.Type.KEYBOARD, InputConstants.KEY_F8, category));
+                "key.autonoma.panic", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, category));
         keyPause = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.autonoma.pause", InputConstants.Type.KEYBOARD, InputConstants.KEY_F7, category));
+                "key.autonoma.pause", InputConstants.Type.KEYSYM, InputConstants.KEY_F7, category));
         keyTag = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.autonoma.raytrace_tag", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, category));
+                "key.autonoma.raytrace_tag", InputConstants.Type.KEYSYM, InputConstants.KEY_G, category));
         keyToggleOverlay = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.autonoma.toggle_overlay", InputConstants.Type.KEYBOARD, InputConstants.KEY_F9, category));
+                "key.autonoma.toggle_overlay", InputConstants.Type.KEYSYM, InputConstants.KEY_F9, category));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
                 ConfigManager.getInstance().loadForWorld(client));
