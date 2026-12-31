@@ -87,7 +87,7 @@ public final class StorageDumpModule implements AutomationModule {
     @Override
     public void stop(Minecraft client, BotContext ctx, HumanInputDriver input) {
         activeTarget = null;
-        if (client != null && client.gui.screen() instanceof ContainerScreen) {
+        if (client != null && client.screen instanceof ContainerScreen) {
             client.player.closeContainer();
         }
     }

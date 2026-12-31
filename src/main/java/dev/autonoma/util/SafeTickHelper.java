@@ -29,7 +29,7 @@ public final class SafeTickHelper {
         if (client == null || client.level == null) {
             return "minecraft:overworld";
         }
-        return client.level.dimension().identifier().toString();
+        return client.level.dimension().location().toString();
     }
 
     public static boolean isChunkLoaded(ClientLevel world, BlockPos pos) {
@@ -41,13 +41,13 @@ public final class SafeTickHelper {
         if (client == null || client.player == null || message == null) return;
         Component prefixed = Component.literal("[Autonoma] ").withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(message).withStyle(color != null ? color : ChatFormatting.WHITE));
-        client.gui.chatListener().handleSystemMessage(prefixed, false);
+        client.gui.getChat().addMessage(prefixed);
     }
 
     public static void sendActionBar(Minecraft client, String message, ChatFormatting color) {
         if (client == null || client.player == null || message == null) return;
-        client.gui.chatListener().handleOverlay(
-                Component.literal(message).withStyle(color != null ? color : ChatFormatting.WHITE));
+        client.gui.setOverlayMessage(
+                Component.literal(message).withStyle(color != null ? color : ChatFormatting.WHITE), false);
     }
 
     public static void sendThrottledChat(Minecraft client, String key, long cooldownMs, String message, ChatFormatting color) {

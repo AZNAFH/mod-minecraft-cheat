@@ -121,7 +121,7 @@ public final class VillagerTradingModule implements AutomationModule {
     public void stop(Minecraft client, BotContext ctx, HumanInputDriver input) {
         activeVillager = null;
         activeTarget = null;
-        if (client != null && client.gui.screen() instanceof MerchantScreen) {
+        if (client != null && client.screen instanceof MerchantScreen) {
             client.player.closeContainer();
         }
     }
@@ -194,8 +194,7 @@ public final class VillagerTradingModule implements AutomationModule {
         input.stopMovement(client);
         camera.setTarget(client, activeVillager.getEyePosition(), false);
         if (camera.isLookingAt(client, activeVillager.getEyePosition(), 16.0f) && input.isClickReady()) {
-            client.gameMode.interact(client.player, activeVillager,
-                    new EntityHitResult(activeVillager, activeVillager.getEyePosition()), InteractionHand.MAIN_HAND);
+            client.gameMode.interact(client.player, activeVillager, InteractionHand.MAIN_HAND);
             client.player.swing(InteractionHand.MAIN_HAND);
             input.triggerReactionDelay(config.naturalSpeed, 650.0, 260.0);
             phase = Phase.OPEN_WAIT;
