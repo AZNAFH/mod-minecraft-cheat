@@ -10,11 +10,10 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Formatting;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.ChatFormatting;
 
 /**
  * Client-side Fabric entrypoint for Autonoma AI.
@@ -28,32 +27,31 @@ public final class AutonomaClient implements ClientModInitializer {
     private final HudOverlay hudOverlay = new HudOverlay();
     private final WorldOverlayRenderer worldRenderer = new WorldOverlayRenderer();
 
-    private KeyBinding keyOpenGui;
-    private KeyBinding keyPanic;
-    private KeyBinding keyPause;
-    private KeyBinding keyTag;
-    private KeyBinding keyToggleOverlay;
-
-    private boolean uFallbackHeld = false;
+    private KeyMapping keyOpenGui;
+    private KeyMapping keyOpenGuiFallback;
+    private KeyMapping keyPanic;
+    private KeyMapping keyPause;
+    private KeyMapping keyTag;
+    private KeyMapping keyToggleOverlay;
 
     @Override
     public void onInitializeClient() {
         INSTANCE = this;
-        AutonomaLog.info("Menginisialisasi Autonoma AI (Fabric 26.3)...");
+        AutonomaLog.info("Menginisialisasi Autonoma AI (Fabric 1.21.8)...");
 
-        // Note: If targeting Yarn 1.21.9+/26.x where KeyBinding uses KeyBinding.Category instead of String,
-        // replace "category.autonoma.general" with KeyBinding.Category.create(Identifier.of(MOD_ID, "general")).
-        String cat = "category.autonoma.general";
-        keyOpenGui = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.autonoma.open_gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
-        keyPanic = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.autonoma.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, cat));
-        keyPause = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.autonoma.pause", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F7, cat));
-        keyTag = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.autonoma.raytrace_tag", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, cat));
-        keyToggleOverlay = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.autonoma.toggle_overlay", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F9, cat));
+        String category = "category.autonoma.general";
+        keyOpenGui = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.autonoma.open_gui", InputConstants.Type.KEYSYM, InputConstants.KEY_RSHIFT, category));
+        keyOpenGuiFallback = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.autonoma.open_gui_fallback", InputConstants.Type.KEYSYM, InputConstants.KEY_U, category));
+        keyPanic = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.autonoma.panic", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, category));
+        keyPause = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.autonoma.pause", InputConstants.Type.KEYSYM, InputConstants.KEY_F7, category));
+        keyTag = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.autonoma.raytrace_tag", InputConstants.Type.KEYSYM, InputConstants.KEY_G, category));
+        keyToggleOverlay = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.autonoma.toggle_overlay", InputConstants.Type.KEYSYM, InputConstants.KEY_F9, category));
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
                 ConfigManager.getInstance().loadForWorld(client));
@@ -63,8 +61,7 @@ public final class AutonomaClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(this::handleTick);
 
-        HudRenderCallback.EVENT.register((drawContext, tickCounter) ->
-                hudOverlay.render(drawContext, controller));
+        HudRenderCallback.EVENT.register((graphics, tickCounter) -> hudOverlay.render(graphics, controller));
 
         WorldRenderEvents.AFTER_TRANSLUCENT.register(context ->
                 worldRenderer.render(context, controller));
@@ -72,52 +69,48 @@ public final class AutonomaClient implements ClientModInitializer {
         Runtime.getRuntime().addShutdownHook(new Thread(controller::shutdown, "Autonoma-Shutdown"));
     }
 
-    private void handleTick(MinecraftClient client) {
+    private void handleTick(Minecraft client) {
         if (client == null) return;
 
         // Open main menu (Right Shift OR secondary U key when no screen open)
-        while (keyOpenGui.wasPressed()) {
-            if (client.currentScreen instanceof AutonomaScreen) {
+        while (keyOpenGui.consumeClick()) {
+            if (client.screen instanceof AutonomaScreen) {
                 client.setScreen(null);
-            } else if (client.currentScreen == null && SafeTickHelper.isInWorld(client)) {
+            } else if (client.screen == null && SafeTickHelper.isInWorld(client)) {
                 client.setScreen(new AutonomaScreen(controller));
             }
         }
-        if (client.currentScreen == null && SafeTickHelper.isInWorld(client)) {
-            boolean uDown = InputUtil.isKeyPressed(client.getWindow().getHandle(), GLFW.GLFW_KEY_U);
-            if (uDown && !uFallbackHeld) {
+        while (keyOpenGuiFallback.consumeClick()) {
+            if (client.screen == null && SafeTickHelper.isInWorld(client)) {
                 client.setScreen(new AutonomaScreen(controller));
             }
-            uFallbackHeld = uDown;
-        } else {
-            uFallbackHeld = false;
         }
 
         // Panic Stop F8
-        while (keyPanic.wasPressed()) {
+        while (keyPanic.consumeClick()) {
             controller.panicStop(client);
         }
 
         // Pause / Resume F7
-        while (keyPause.wasPressed()) {
+        while (keyPause.consumeClick()) {
             controller.togglePause(client);
         }
 
         // Quick Raytrace Crosshair Tag G
-        while (keyTag.wasPressed()) {
-            if (client.currentScreen == null) {
+        while (keyTag.consumeClick()) {
+            if (client.screen == null) {
                 controller.tagCurrentCrosshair(client);
             }
         }
 
         // Toggle 3D Overlay F9
-        while (keyToggleOverlay.wasPressed()) {
+        while (keyToggleOverlay.consumeClick()) {
             BotConfig cfg = ConfigManager.getInstance().getConfig();
             cfg.worldOverlayEnabled = !cfg.worldOverlayEnabled;
             ConfigManager.getInstance().markDirty();
             SafeTickHelper.sendActionBar(client,
                     "Overlay 3D: " + (cfg.worldOverlayEnabled ? "AKTIF" : "NONAKTIF"),
-                    cfg.worldOverlayEnabled ? Formatting.AQUA : Formatting.GRAY);
+                    cfg.worldOverlayEnabled ? ChatFormatting.AQUA : ChatFormatting.GRAY);
         }
 
         controller.onClientTick(client);

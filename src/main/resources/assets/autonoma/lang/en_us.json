@@ -1,6 +1,7 @@
 {
   "category.autonoma.general": "Autonoma AI",
   "key.autonoma.open_gui": "Open Autonoma AI Menu",
+  "key.autonoma.open_gui_fallback": "Open Autonoma AI Menu (Alternate)",
   "key.autonoma.panic": "Emergency Panic Stop",
   "key.autonoma.pause": "Pause / Resume Bot",
   "key.autonoma.raytrace_tag": "Tag Crosshair Target",

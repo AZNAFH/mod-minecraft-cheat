@@ -1,7 +1,7 @@
 package dev.autonoma.util;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Objects;
 
@@ -33,8 +33,8 @@ public final class BlockPosKey {
         return new BlockPos(x, y, z);
     }
 
-    public Vec3d toCenterVec() {
-        return new Vec3d(x + 0.5, y + 0.5, z + 0.5);
+    public Vec3 toCenterVec() {
+        return new Vec3(x + 0.5, y + 0.5, z + 0.5);
     }
 
     public double distanceTo(BlockPos other) {
@@ -44,7 +44,7 @@ public final class BlockPosKey {
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
-    public double distanceTo(Vec3d pos) {
+    public double distanceTo(Vec3 pos) {
         double dx = (x + 0.5) - pos.x;
         double dy = (y + 0.5) - pos.y;
         double dz = (z + 0.5) - pos.z;

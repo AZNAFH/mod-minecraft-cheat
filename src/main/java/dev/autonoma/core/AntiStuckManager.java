@@ -6,11 +6,11 @@ import dev.autonoma.pathfinding.PathFollower;
 import dev.autonoma.util.InventoryHelper;
 import dev.autonoma.util.SafeTickHelper;
 import dev.autonoma.util.WorldUtils;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Random;
 
@@ -24,7 +24,7 @@ import java.util.Random;
  */
 public final class AntiStuckManager {
     private final Random random = new Random();
-    private Vec3d anchorPos = null;
+    private Vec3 anchorPos = null;
     private int stallTicks = 0;
     private int recoveryAttempt = 0;
     private int activeRecoveryTicks = 0;
@@ -42,7 +42,7 @@ public final class AntiStuckManager {
     /**
      * @return true if AntiStuck is actively handling recovery (or tripped pause).
      */
-    public boolean tick(MinecraftClient client, BotConfig config, BotContext ctx,
+    public boolean tick(Minecraft client, BotConfig config, BotContext ctx,
                         PathFollower follower, SpringCameraController camera, HumanInputDriver input,
                         boolean expectingMovement) {
         if (!SafeTickHelper.isInWorld(client) || !expectingMovement) {
@@ -51,7 +51,7 @@ public final class AntiStuckManager {
             return false;
         }
 
-        Vec3d pos = client.player.getPos();
+        Vec3 pos = client.player.position();
 
         if (activeRecoveryTicks > 0) {
             activeRecoveryTicks--;
@@ -65,8 +65,8 @@ public final class AntiStuckManager {
             return true;
         }
 
-        if (anchorPos == null || pos.squaredDistanceTo(anchorPos) > 0.36) {
-            boolean movedSignificantly = anchorPos != null && pos.squaredDistanceTo(anchorPos) > 0.36;
+        if (anchorPos == null || pos.distanceToSqr(anchorPos) > 0.36) {
+            boolean movedSignificantly = anchorPos != null && pos.distanceToSqr(anchorPos) > 0.36;
             anchorPos = pos;
             stallTicks = 0;
             if (movedSignificantly) {
@@ -89,7 +89,7 @@ public final class AntiStuckManager {
             input.releaseAll(client);
             SafeTickHelper.sendChat(client,
                     "Bot terjebak setelah " + config.antiStuckMaxRetries + " percobaan pemulihan. Dijeda dengan aman.",
-                    net.minecraft.util.Formatting.RED);
+                    net.minecraft.ChatFormatting.RED);
             AutonomaLog.warn("AntiStuck exhausted retries — safe pause.");
             reset();
             return true;
@@ -107,26 +107,26 @@ public final class AntiStuckManager {
         return true;
     }
 
-    private void executeRecoveryTick(MinecraftClient client, BotConfig config,
+    private void executeRecoveryTick(Minecraft client, BotConfig config,
                                      SpringCameraController camera, HumanInputDriver input) {
         switch (activeTier) {
             case 1 -> input.applyMovement(client, true, false, strafeLeft, !strafeLeft, true, false, false);
             case 2 -> input.applyMovement(client, false, true, strafeLeft, !strafeLeft, false, false, false);
             case 3 -> {
-                Direction facing = client.player.getHorizontalFacing();
-                BlockPos headBlock = client.player.getBlockPos().up().offset(facing);
-                BlockPos feetBlock = client.player.getBlockPos().offset(facing);
-                BlockPos target = WorldUtils.isBreakable(client.world, headBlock) ? headBlock
-                        : (WorldUtils.isBreakable(client.world, feetBlock) ? feetBlock : null);
-                if (target != null && !WorldUtils.isDangerousAdjacentFluid(client.world, target)) {
-                    BlockState st = client.world.getBlockState(target);
+                Direction facing = client.player.getDirection();
+                BlockPos headBlock = client.player.blockPosition().above().relative(facing);
+                BlockPos feetBlock = client.player.blockPosition().relative(facing);
+                BlockPos target = WorldUtils.isBreakable(client.level, headBlock) ? headBlock
+                        : (WorldUtils.isBreakable(client.level, feetBlock) ? feetBlock : null);
+                if (target != null && !WorldUtils.isDangerousAdjacentFluid(client.level, target)) {
+                    BlockState st = client.level.getBlockState(target);
                     int toolInv = InventoryHelper.findBestToolSlot(
                             client.player.getInventory(), st, config.minDurabilityGuard, config.durabilityGuardEnabled);
                     if (toolInv >= 0) {
                         int hb = InventoryHelper.ensureInHotbar(client, toolInv, InventoryHelper.getSelectedHotbarSlot(client.player.getInventory()));
                         input.trySelectHotbarSlot(client, hb, config.naturalSpeed);
                     }
-                    camera.setTarget(client, Vec3d.ofCenter(target), false);
+                    camera.setTarget(client, Vec3.atCenterOf(target), false);
                     input.stopMovement(client);
                     input.mineBlockTick(client, target, facing.getOpposite(), true);
                 } else {

@@ -1,6 +1,7 @@
 {
   "category.autonoma.general": "Autonoma AI",
   "key.autonoma.open_gui": "Buka Menu Autonoma AI",
+  "key.autonoma.open_gui_fallback": "Buka Menu Autonoma AI (Alternatif)",
   "key.autonoma.panic": "Tombol Darurat (Panic Stop)",
   "key.autonoma.pause": "Jeda / Lanjutkan Bot",
   "key.autonoma.raytrace_tag": "Tandai Target Crosshair",

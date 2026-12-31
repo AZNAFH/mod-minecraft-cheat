@@ -1,4 +1,4 @@
-# Autonoma AI — Fabric Automation Mod (Minecraft 26.3)
+# Autonoma AI — Fabric Automation Mod (Minecraft 1.21.8)
 
 Mod otomasi client-side tanpa command untuk Minecraft Java Edition (single-player atau server pribadi yang mengizinkan otomasi).
 
@@ -11,12 +11,10 @@ Mod otomasi client-side tanpa command untuk Minecraft Java Edition (single-playe
 - **3D World Overlay (`F9`) & HUD Ringkas**: Garis rute transparan, highlight kotak berwarna untuk seluruh titik terdaftar, serta HUD status + progres target.
 - **Auto-Save Per Dunia/Server**: Tersimpan di `config/autonoma/`. Bahasa default `id_id` (Bahasa Indonesia) + `en_us`.
 
-## Catatan Verifikasi Versi & Mapping (Offline Environment)
-Buka `gradle.properties` dan periksa baris bertanda `# UNVERIFIED_OFFLINE`:
-- `loader_version`, `fabric_version`, `loom_version`, `yarn_mappings`, dan `java_version`.
-- Jika rilis Minecraft 26.3 pada toolchain Fabric Anda menggunakan mapping resmi unobfuscated (tanpa Yarn): ubah plugin Gradle di `build.gradle` menjadi `'net.fabricmc.fabric-loom'`, hapus baris `mappings`, ubah `modImplementation` ke `implementation`, dan sesuaikan nama paket/kelas Mojang bila diperlukan. (Catatan: Proyek ini sengaja tidak memakai mixin bytecode rapuh agar portabel.)
+## Mapping & toolchain
+Proyek ini memakai Official Mojang Mappings melalui `loom.officialMojangMappings()`. Versi targetnya Minecraft 1.21.8, Fabric Loader 0.17.2, Fabric API 0.136.1+1.21.8, dan Java 21.
 
 ## Cara Build `.jar`
-- **GitHub Actions (Otomatis)**: Push folder ini ke repository GitHub -> buka tab **Actions** -> jalankan *Build Autonoma Fabric Mod* -> download artifact `autonoma-fabric-26.3-jar`.
+- **GitHub Actions (Otomatis)**: Push folder ini ke repository GitHub -> buka tab **Actions** -> jalankan *Build Autonoma Fabric Mod* -> download artifact `autonoma-fabric-1.21.8-jar`.
 - **Windows**: Klik ganda `build.bat` (hasil akhir ada di `dist\`).
 - **Linux/macOS**: Jalankan `./build.sh` (hasil akhir ada di `dist/`).

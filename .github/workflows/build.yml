@@ -21,7 +21,7 @@ jobs:
           JAVA_VER=$(grep -E '^java_version=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
           MC_VER=$(grep -E '^minecraft_version=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
           echo "java_version=${JAVA_VER:-21}" >> "$GITHUB_OUTPUT"
-          echo "minecraft_version=${MC_VER:-26.3}" >> "$GITHUB_OUTPUT"
+          echo "minecraft_version=${MC_VER:-1.21.8}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java JDK
         uses: actions/setup-java@v4
@@ -32,7 +32,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.0' # Sesuaikan dengan gradle-wrapper.properties bila perlu
+          gradle-version: '8.14.3' # Sesuaikan dengan gradle-wrapper.properties bila perlu
 
       - name: Check official Fabric metadata (diagnostic)
         continue-on-error: true

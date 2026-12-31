@@ -2,12 +2,12 @@ package dev.autonoma.human;
 
 import dev.autonoma.util.InventoryHelper;
 import dev.autonoma.util.SafeTickHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 /**
  * Drives Minecraft's genuine KeyBindings cleanly with synthetic state tracking
@@ -27,7 +27,7 @@ public final class HumanInputDriver {
     private final GaussianTimer clickTimer = new GaussianTimer();
     private final GaussianTimer reactionTimer = new GaussianTimer();
 
-    public void applyMovement(MinecraftClient client, boolean forward, boolean back, boolean left, boolean right,
+    public void applyMovement(Minecraft client, boolean forward, boolean back, boolean left, boolean right,
                               boolean jump, boolean sprint, boolean sneak) {
         if (client == null || client.options == null) return;
         this.botForward = forward;
@@ -38,32 +38,32 @@ public final class HumanInputDriver {
         this.botSprint = sprint;
         this.botSneak = sneak;
 
-        setKey(client.options.forwardKey, forward);
-        setKey(client.options.backKey, back);
-        setKey(client.options.leftKey, left);
-        setKey(client.options.rightKey, right);
-        setKey(client.options.jumpKey, jump);
-        setKey(client.options.sprintKey, sprint && forward && !sneak);
-        setKey(client.options.sneakKey, sneak);
+        setKey(client.options.keyUp, forward);
+        setKey(client.options.keyDown, back);
+        setKey(client.options.keyLeft, left);
+        setKey(client.options.keyRight, right);
+        setKey(client.options.keyJump, jump);
+        setKey(client.options.keySprint, sprint && forward && !sneak);
+        setKey(client.options.keyShift, sneak);
     }
 
-    public void stopMovement(MinecraftClient client) {
+    public void stopMovement(Minecraft client) {
         applyMovement(client, false, false, false, false, false, false, false);
     }
 
-    public void releaseAll(MinecraftClient client) {
+    public void releaseAll(Minecraft client) {
         stopMovement(client);
         this.botAttack = false;
         if (client != null && client.options != null) {
-            setKey(client.options.attackKey, false);
-            setKey(client.options.useKey, false);
+            setKey(client.options.keyAttack, false);
+            setKey(client.options.keyUse, false);
         }
-        if (client != null && client.interactionManager != null) {
-            client.interactionManager.cancelBlockBreaking();
+        if (client != null && client.gameMode != null) {
+            client.gameMode.stopDestroyBlock();
         }
     }
 
-    public boolean trySelectHotbarSlot(MinecraftClient client, int hotbarSlot, double naturalSpeed) {
+    public boolean trySelectHotbarSlot(Minecraft client, int hotbarSlot, double naturalSpeed) {
         if (!SafeTickHelper.isInWorld(client) || hotbarSlot < 0 || hotbarSlot > 8) return false;
         int current = InventoryHelper.getSelectedHotbarSlot(client.player.getInventory());
         if (current == hotbarSlot) return true;
@@ -73,31 +73,31 @@ public final class HumanInputDriver {
         return true;
     }
 
-    public void mineBlockTick(MinecraftClient client, BlockPos pos, Direction face, boolean shouldMine) {
+    public void mineBlockTick(Minecraft client, BlockPos pos, Direction face, boolean shouldMine) {
         if (!SafeTickHelper.isInWorld(client)) return;
         if (!shouldMine || pos == null || face == null) {
             if (botAttack) {
                 botAttack = false;
-                client.interactionManager.cancelBlockBreaking();
+                client.gameMode.stopDestroyBlock();
             }
             return;
         }
         if (!botAttack) {
             botAttack = true;
-            client.interactionManager.attackBlock(pos, face);
+            client.gameMode.startDestroyBlock(pos, face);
         } else {
-            client.interactionManager.updateBlockBreakingProgress(pos, face);
+            client.gameMode.continueDestroyBlock(pos, face);
         }
-        client.player.swingHand(Hand.MAIN_HAND);
+        client.player.swing(InteractionHand.MAIN_HAND);
     }
 
-    public boolean placeOrInteractBlock(MinecraftClient client, BlockHitResult hit, double naturalSpeed) {
+    public boolean placeOrInteractBlock(Minecraft client, BlockHitResult hit, double naturalSpeed) {
         if (!SafeTickHelper.isInWorld(client) || hit == null) return false;
         if (!clickTimer.isReady()) return false;
-        var res = client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hit);
-        client.player.swingHand(Hand.MAIN_HAND);
+        var res = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
+        client.player.swing(InteractionHand.MAIN_HAND);
         clickTimer.scheduleBySpeed(naturalSpeed, 340.0, 120.0, 0.28);
-        return res.isAccepted();
+        return res.consumesAction();
     }
 
     public void triggerReactionDelay(double naturalSpeed, double slowMs, double fastMs) {
@@ -130,9 +130,9 @@ public final class HumanInputDriver {
     public boolean isBotRight() { return botRight; }
     public boolean isBotJump() { return botJump; }
 
-    private void setKey(KeyBinding key, boolean pressed) {
+    private void setKey(KeyMapping key, boolean pressed) {
         if (key != null) {
-            key.setPressed(pressed);
+            key.setDown(pressed);
         }
     }
 }

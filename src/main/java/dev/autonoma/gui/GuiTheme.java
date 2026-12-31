@@ -1,7 +1,7 @@
 package dev.autonoma.gui;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 /**
  * Modern dark-glass palette and version-resilient 2D drawing primitives.
@@ -24,12 +24,12 @@ public final class GuiTheme {
 
     private GuiTheme() {}
 
-    public static void drawCard(DrawContext ctx, int x, int y, int w, int h, int bgColor, int borderColor) {
+    public static void drawCard(GuiGraphics ctx, int x, int y, int w, int h, int bgColor, int borderColor) {
         ctx.fill(x, y, x + w, y + h, bgColor);
         drawOutline(ctx, x, y, w, h, borderColor);
     }
 
-    public static void drawOutline(DrawContext ctx, int x, int y, int w, int h, int color) {
+    public static void drawOutline(GuiGraphics ctx, int x, int y, int w, int h, int color) {
         if (w <= 0 || h <= 0) return;
         ctx.fill(x, y, x + w, y + 1, color);
         ctx.fill(x, y + h - 1, x + w, y + h, color);
@@ -37,17 +37,17 @@ public final class GuiTheme {
         ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
-    public static void drawBadge(DrawContext ctx, TextRenderer tr, String label, int x, int y, int accentColor) {
+    public static void drawBadge(GuiGraphics ctx, Font tr, String label, int x, int y, int accentColor) {
         int padX = 5;
-        int w = tr.getWidth(label) + padX * 2;
+        int w = tr.width(label) + padX * 2;
         int h = 13;
         int bg = (accentColor & 0x00FFFFFF) | 0x33000000;
         ctx.fill(x, y, x + w, y + h, bg);
         drawOutline(ctx, x, y, w, h, accentColor);
-        ctx.drawText(tr, label, x + padX, y + 3, accentColor, false);
+        ctx.drawString(tr, label, x + padX, y + 3, accentColor, false);
     }
 
-    public static void drawProgressBar(DrawContext ctx, int x, int y, int w, int h, double ratio, int fillColor) {
+    public static void drawProgressBar(GuiGraphics ctx, int x, int y, int w, int h, double ratio, int fillColor) {
         double clamped = Math.max(0.0, Math.min(1.0, ratio));
         ctx.fill(x, y, x + w, y + h, 0xFF0F172A);
         int fillW = (int) Math.round(w * clamped);
@@ -57,15 +57,15 @@ public final class GuiTheme {
         drawOutline(ctx, x, y, w, h, BORDER);
     }
 
-    public static String trimToWidth(TextRenderer tr, String text, int maxWidth) {
+    public static String trimToWidth(Font tr, String text, int maxWidth) {
         if (text == null) return "";
-        if (tr.getWidth(text) <= maxWidth) return text;
+        if (tr.width(text) <= maxWidth) return text;
         String dots = "...";
-        int limit = Math.max(10, maxWidth - tr.getWidth(dots));
+        int limit = Math.max(10, maxWidth - tr.width(dots));
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (tr.getWidth(sb.toString() + c) > limit) break;
+            if (tr.width(sb.toString() + c) > limit) break;
             sb.append(c);
         }
         return sb + dots;

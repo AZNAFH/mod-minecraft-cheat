@@ -13,9 +13,9 @@ import dev.autonoma.pathfinding.PathFollower;
 import dev.autonoma.util.InventoryHelper;
 import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -54,7 +54,7 @@ public final class BotController {
         modules.put(tradingModule.getId(), tradingModule);
     }
 
-    public void startModule(MinecraftClient client, String moduleId) {
+    public void startModule(Minecraft client, String moduleId) {
         if (!SafeTickHelper.isInWorld(client)) return;
         AutomationModule mod = modules.get(moduleId);
         if (mod == null) return;
@@ -70,31 +70,31 @@ public final class BotController {
         AutonomaLog.info("Modul aktif: " + moduleId);
     }
 
-    public void startStorageManual(MinecraftClient client) {
+    public void startStorageManual(Minecraft client) {
         storageModule.configureMode(StorageDumpModule.Mode.STORE_AND_DUMP, null);
         startModule(client, "storage");
     }
 
-    public void togglePause(MinecraftClient client) {
+    public void togglePause(Minecraft client) {
         if (activeModule == null) return;
         ctx.paused = !ctx.paused;
         if (ctx.paused) {
             ctx.state = BotState.PAUSED;
             input.releaseAll(client);
-            SafeTickHelper.sendChat(client, "Autonoma dijeda.", Formatting.YELLOW);
+            SafeTickHelper.sendChat(client, "Autonoma dijeda.", ChatFormatting.YELLOW);
         } else {
             overrideDetector.clearOverride(client, camera);
             ctx.state = activeModule.getPrimaryState();
             antiStuck.reset();
-            SafeTickHelper.sendChat(client, "Autonoma dilanjutkan.", Formatting.GREEN);
+            SafeTickHelper.sendChat(client, "Autonoma dilanjutkan.", ChatFormatting.GREEN);
         }
     }
 
-    public void panicStop(MinecraftClient client) {
+    public void panicStop(Minecraft client) {
         panicStopInternal(client, true);
     }
 
-    private void panicStopInternal(MinecraftClient client, boolean announce) {
+    private void panicStopInternal(Minecraft client, boolean announce) {
         pathFollower.clear(client, input);
         if (activeModule != null) {
             activeModule.stop(client, ctx, input);
@@ -110,12 +110,12 @@ public final class BotController {
         ctx.statusText = "-";
         ctx.distanceToTarget = 0.0;
         if (announce && SafeTickHelper.isInWorld(client)) {
-            SafeTickHelper.sendChat(client, "PANIC STOP! Semua kontrol dikembalikan ke pemain.", Formatting.RED);
+            SafeTickHelper.sendChat(client, "PANIC STOP! Semua kontrol dikembalikan ke pemain.", ChatFormatting.RED);
             AutonomaLog.warn("PANIC STOP triggered.");
         }
     }
 
-    public void onClientTick(MinecraftClient client) {
+    public void onClientTick(Minecraft client) {
         ConfigManager.getInstance().tickAutoSave();
         if (!SafeTickHelper.isInWorld(client)) {
             return;
@@ -136,7 +136,7 @@ public final class BotController {
             if (triggeredNow) {
                 input.releaseAll(client);
                 camera.clearTarget();
-                SafeTickHelper.sendActionBar(client, "Kontrol manual terdeteksi — bot dijeda sementara.", Formatting.GOLD);
+                SafeTickHelper.sendActionBar(client, "Kontrol manual terdeteksi — bot dijeda sementara.", ChatFormatting.GOLD);
             }
             ctx.state = BotState.MANUAL_OVERRIDE;
             long left = overrideDetector.getSecondsUntilResume(config);
@@ -144,7 +144,7 @@ public final class BotController {
             if (!ctx.paused && overrideDetector.shouldAutoResume(config)) {
                 overrideDetector.clearOverride(client, camera);
                 antiStuck.reset();
-                SafeTickHelper.sendActionBar(client, "Melanjutkan tugas otomatis.", Formatting.GREEN);
+                SafeTickHelper.sendActionBar(client, "Melanjutkan tugas otomatis.", ChatFormatting.GREEN);
             }
             return;
         }
@@ -214,7 +214,7 @@ public final class BotController {
         }
     }
 
-    public void onDisconnect(MinecraftClient client) {
+    public void onDisconnect(Minecraft client) {
         ConfigManager.getInstance().saveNow();
         panicStopInternal(client, false);
         SafeTickHelper.clearThrottles();
@@ -225,7 +225,7 @@ public final class BotController {
         pathFollower.shutdown();
     }
 
-    public void tagCurrentCrosshair(MinecraftClient client) {
+    public void tagCurrentCrosshair(Minecraft client) {
         RaytraceTagger.tagCrosshairTarget(client, ConfigManager.getInstance().getConfig(), currentTagMode);
     }
 
