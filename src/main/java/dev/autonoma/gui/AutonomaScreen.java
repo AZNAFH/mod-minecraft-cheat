@@ -9,7 +9,7 @@ import dev.autonoma.core.PresetManager;
 import dev.autonoma.util.ItemFilter;
 import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
@@ -436,7 +436,7 @@ public final class AutonomaScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, GuiTheme.BACKDROP);
 
         // Main outer panel
@@ -444,19 +444,19 @@ public final class AutonomaScreen extends Screen {
         context.fill(panelX + 1, panelY + 1, panelX + panelW - 1, panelY + 23, GuiTheme.HEADER_BG);
 
         // Header title + live state badge
-        context.drawString(font, "§bAutonoma AI §7— Otomasi Visual 26.3", panelX + 10, panelY + 8, GuiTheme.TEXT_PRIMARY);
+        context.text(font, "§bAutonoma AI §7— Otomasi Visual 26.3", panelX + 10, panelY + 8, GuiTheme.TEXT_PRIMARY);
         BotContext ctx = controller.getContext();
         String badge = ctx.state.name();
-        int bw = font.getWidth(badge) + 12;
+        int bw = font.width(badge) + 12;
         GuiTheme.drawBadge(context, font, badge, panelX + panelW - bw - 8, panelY + 5, ctx.state.badgeColor);
 
         // Tab content body info panels
         renderTabInfo(context, ConfigManager.getInstance().getConfig(), ctx);
 
-        super.render(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
     }
 
-    private void renderTabInfo(GuiGraphics ctx, BotConfig cfg, BotContext bctx) {
+    private void renderTabInfo(GuiGraphicsExtractor ctx, BotConfig cfg, BotContext bctx) {
         int x = panelX + 12;
         int y = panelY + 52;
         int w = panelW - 24;
@@ -464,21 +464,21 @@ public final class AutonomaScreen extends Screen {
 
         switch (activeTab) {
             case DASHBOARD -> {
-                ctx.drawString(font, "Preset Cepat 1-Klik:", x, y + 4, GuiTheme.ACCENT, false);
-                ctx.drawString(font, "Tandai Titik Crosshair (atau arahkan & tekan [G]):", x, y + 88, GuiTheme.ACCENT_AMBER, false);
+                ctx.text(font, "Preset Cepat 1-Klik:", x, y + 4, GuiTheme.ACCENT, false);
+                ctx.text(font, "Tandai Titik Crosshair (atau arahkan & tekan [G]):", x, y + 88, GuiTheme.ACCENT_AMBER, false);
 
                 // Live activity mini-log box
                 int ly = y + 142;
                 if (ly + 32 < maxY) {
                     GuiTheme.drawCard(ctx, x - 2, ly, w + 4, maxY - ly, GuiTheme.CARD_ALT_BG, GuiTheme.BORDER);
-                    ctx.drawString(font, "Profil: " + ConfigManager.getInstance().getCurrentProfileId()
+                    ctx.text(font, "Profil: " + ConfigManager.getInstance().getCurrentProfileId()
                                     + " | Status: " + bctx.statusText + " | Alat: " + bctx.durabilityText,
                             x + 4, ly + 4, GuiTheme.TEXT_PRIMARY, false);
                     List<String> logs = AutonomaLog.getRecent(4);
                     int lineY = ly + 16;
                     for (String line : logs) {
                         if (lineY + 10 > maxY) break;
-                        ctx.drawString(font, GuiTheme.trimToWidth(font, line, w - 6), x + 4, lineY, GuiTheme.TEXT_MUTED, false);
+                        ctx.text(font, GuiTheme.trimToWidth(font, line, w - 6), x + 4, lineY, GuiTheme.TEXT_MUTED, false);
                         lineY += 10;
                     }
                 }
@@ -488,20 +488,20 @@ public final class AutonomaScreen extends Screen {
                 GuiTheme.drawCard(ctx, x - 2, ly, w + 4, maxY - ly, GuiTheme.CARD_ALT_BG, GuiTheme.BORDER);
                 String areaStr = (cfg.areaPos1 != null ? cfg.areaPos1.toShortString() : "-")
                         + "  →  " + (cfg.areaPos2 != null ? cfg.areaPos2.toShortString() : "-");
-                ctx.drawString(font, "Area Pos1–Pos2: " + areaStr, x + 4, ly + 6, GuiTheme.ACCENT_AMBER, false);
-                ctx.drawString(font, "Target Blok (" + cfg.miningTargets.size() + "):", x + 4, ly + 19, GuiTheme.TEXT_PRIMARY, false);
+                ctx.text(font, "Area Pos1–Pos2: " + areaStr, x + 4, ly + 6, GuiTheme.ACCENT_AMBER, false);
+                ctx.text(font, "Target Blok (" + cfg.miningTargets.size() + "):", x + 4, ly + 19, GuiTheme.TEXT_PRIMARY, false);
                 drawWrappedList(ctx, cfg.miningTargets, x + 4, ly + 31, w - 6, maxY - 4);
             }
             case GRINDING -> {
                 int ly = y + 76;
                 GuiTheme.drawCard(ctx, x - 2, ly, w + 4, maxY - ly, GuiTheme.CARD_ALT_BG, GuiTheme.BORDER);
-                ctx.drawString(font, "Daftar Target Grinding (" + cfg.grindGoals.size() + "):", x + 4, ly + 6, GuiTheme.SUCCESS, false);
+                ctx.text(font, "Daftar Target Grinding (" + cfg.grindGoals.size() + "):", x + 4, ly + 6, GuiTheme.SUCCESS, false);
                 double pRatio = cfg.grindGoals.isEmpty() ? 0.0 : Math.min(1.0, (double) (listScroll + 1) / cfg.grindGoals.size());
                 GuiTheme.drawProgressBar(ctx, x + w - 84, ly + 7, 76, 5, pRatio, GuiTheme.SUCCESS);
                 int rowY = ly + 19;
                 for (int i = listScroll; i < cfg.grindGoals.size() && rowY + 11 < maxY; i++) {
                     BotConfig.GrindGoal g = cfg.grindGoals.get(i);
-                    ctx.drawString(font, "• " + g.itemId.replace("minecraft:", "") + "  × " + g.targetAmount,
+                    ctx.text(font, "• " + g.itemId.replace("minecraft:", "") + "  × " + g.targetAmount,
                             x + 8, rowY, GuiTheme.TEXT_PRIMARY, false);
                     rowY += 11;
                 }
@@ -510,18 +510,18 @@ public final class AutonomaScreen extends Screen {
                 int ly = y + 98;
                 GuiTheme.drawCard(ctx, x - 2, ly, w + 4, maxY - ly, GuiTheme.CARD_ALT_BG, GuiTheme.BORDER);
                 String dropStr = cfg.dropZone != null ? cfg.dropZone.toShortString() : "Belum ditandai";
-                ctx.drawString(font, "Chest Simpan: " + cfg.storageChests.size()
+                ctx.text(font, "Chest Simpan: " + cfg.storageChests.size()
                                 + "  |  Chest Suplai: " + cfg.supplyChests.size()
                                 + "  |  Drop: " + dropStr,
                         x + 4, ly + 6, GuiTheme.ACCENT_BLUE, false);
                 List<String> list = activeFilterList(cfg);
-                ctx.drawString(font, "Filter Aktif (" + list.size() + " item):", x + 4, ly + 19, GuiTheme.TEXT_PRIMARY, false);
+                ctx.text(font, "Filter Aktif (" + list.size() + " item):", x + 4, ly + 19, GuiTheme.TEXT_PRIMARY, false);
                 drawWrappedList(ctx, list, x + 4, ly + 31, w - 6, maxY - 4);
             }
             case TRADING -> {
                 int ly = y + 76;
                 GuiTheme.drawCard(ctx, x - 2, ly, w + 4, maxY - ly, GuiTheme.CARD_ALT_BG, GuiTheme.BORDER);
-                ctx.drawString(font, "Villager Terdaftar: " + cfg.registeredVillagers.size()
+                ctx.text(font, "Villager Terdaftar: " + cfg.registeredVillagers.size()
                                 + "  |  Aturan Resep: " + cfg.tradeRules.size(),
                         x + 4, ly + 6, GuiTheme.ACCENT_PURPLE, false);
                 int rowY = ly + 19;
@@ -529,28 +529,28 @@ public final class AutonomaScreen extends Screen {
                     BotConfig.TradeFilterRule r = cfg.tradeRules.get(i);
                     String line = "• " + r.inputItem.replace("minecraft:", "")
                             + " → " + r.outputItem.replace("minecraft:", "") + " (max " + r.maxTrades + "x)";
-                    ctx.drawString(font, GuiTheme.trimToWidth(font, line, w - 10), x + 6, rowY, GuiTheme.TEXT_PRIMARY, false);
+                    ctx.text(font, GuiTheme.trimToWidth(font, line, w - 10), x + 6, rowY, GuiTheme.TEXT_PRIMARY, false);
                     rowY += 11;
                 }
             }
             case HUMAN -> {
                 int ly = y + 162;
                 if (ly + 14 < maxY) {
-                    ctx.drawString(font, "Config tersimpan otomatis di config/autonoma/worlds/", x, ly, GuiTheme.TEXT_MUTED, false);
+                    ctx.text(font, "Config tersimpan otomatis di config/autonoma/worlds/", x, ly, GuiTheme.TEXT_MUTED, false);
                 }
             }
         }
     }
 
-    private void drawWrappedList(GuiGraphics ctx, List<String> items, int x, int y, int maxW, int maxY) {
+    private void drawWrappedList(GuiGraphicsExtractor ctx, List<String> items, int x, int y, int maxW, int maxY) {
         StringBuilder line = new StringBuilder();
         int curY = y;
         for (String item : items) {
             String shortName = item.replace("minecraft:", "");
             String candidate = line.isEmpty() ? shortName : line + ", " + shortName;
-            if (font.getWidth(candidate) > maxW && !line.isEmpty()) {
+            if (font.width(candidate) > maxW && !line.isEmpty()) {
                 if (curY + 10 > maxY) return;
-                ctx.drawString(font, line.toString(), x, curY, GuiTheme.TEXT_MUTED, false);
+                ctx.text(font, line.toString(), x, curY, GuiTheme.TEXT_MUTED, false);
                 curY += 10;
                 line = new StringBuilder(shortName);
             } else {
@@ -558,7 +558,7 @@ public final class AutonomaScreen extends Screen {
             }
         }
         if (!line.isEmpty() && curY + 10 <= maxY) {
-            ctx.drawString(font, line.toString(), x, curY, GuiTheme.TEXT_MUTED, false);
+            ctx.text(font, line.toString(), x, curY, GuiTheme.TEXT_MUTED, false);
         }
     }
 

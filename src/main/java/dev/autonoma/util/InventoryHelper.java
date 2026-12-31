@@ -17,7 +17,7 @@ import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 import java.util.Set;
 
@@ -38,12 +38,12 @@ public final class InventoryHelper {
 
     /** Compatibility accessor for the selected hotbar slot. */
     public static int getSelectedHotbarSlot(Inventory inv) {
-        return inv.selected;
+        return inv.getSelectedSlot();
     }
 
     public static void setSelectedHotbarSlot(Inventory inv, int slot) {
         if (slot < 0 || slot > 8) return;
-        inv.selected = slot;
+        inv.setSelectedSlot(slot);
     }
 
     public static int countEmptyMainSlots(Inventory inv) {
@@ -84,19 +84,19 @@ public final class InventoryHelper {
     public static boolean isToolOrWeapon(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         Item item = stack.getItem();
-        return stack.contains(DataComponents.TOOL)
+        return stack.get(DataComponents.TOOL) != null
                 || item instanceof ShearsItem
                 || item instanceof TridentItem
-                || stack.isIn(ItemTags.PICKAXES)
-                || stack.isIn(ItemTags.AXES)
-                || stack.isIn(ItemTags.SHOVELS)
-                || stack.isIn(ItemTags.HOES)
-                || stack.isIn(ItemTags.SWORDS);
+                || item.builtInRegistryHolder().is(ItemTags.PICKAXES)
+                || item.builtInRegistryHolder().is(ItemTags.AXES)
+                || item.builtInRegistryHolder().is(ItemTags.SHOVELS)
+                || item.builtInRegistryHolder().is(ItemTags.HOES)
+                || item.builtInRegistryHolder().is(ItemTags.SWORDS);
     }
 
     public static boolean isArmor(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
-        return stack.contains(DataComponents.EQUIPPABLE);
+        return stack.get(DataComponents.EQUIPPABLE) != null;
     }
 
     public static boolean isFood(ItemStack stack) {
@@ -218,7 +218,7 @@ public final class InventoryHelper {
         AbstractContainerMenu handler = player.inventoryMenu;
         int screenSlot = invIndex; // in PlayerScreenHandler: 9..35 match Inventory 9..35
         int targetHotbar = Math.max(0, Math.min(8, preferredHotbarSlot));
-        client.gameMode.handleInventoryMouseClick(handler.containerId, screenSlot, targetHotbar, ClickType.SWAP, player);
+        client.gameMode.handleInventoryMouseClick(handler.containerId, screenSlot, targetHotbar, ContainerInput.SWAP, player);
         return targetHotbar;
     }
 

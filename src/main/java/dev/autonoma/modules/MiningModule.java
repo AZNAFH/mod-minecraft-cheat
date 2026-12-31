@@ -191,9 +191,10 @@ public final class MiningModule implements AutomationModule {
 
         if (input.isReactionReady() && camera.isLookingAt(client, aim, 16.0f)) {
             Direction face = Direction.getNearest(
-                    client.player.getEyePosition().x - aim.x,
-                    client.player.getEyePosition().y - aim.y,
-                    client.player.getEyePosition().z - aim.z
+                    (int) Math.round(client.player.getEyePosition().x - aim.x),
+                    (int) Math.round(client.player.getEyePosition().y - aim.y),
+                    (int) Math.round(client.player.getEyePosition().z - aim.z),
+                    Direction.UP
             );
             input.mineBlockTick(client, activeTarget, face, true);
         } else {
@@ -283,11 +284,11 @@ public final class MiningModule implements AutomationModule {
         for (int guard = 0; guard < 200; guard++) {
             BlockPos base;
             if (!inBranch) {
-                base = stripOrigin.offset(stripMainDir, stripMainStep);
+                base = stripOrigin.relative(stripMainDir, stripMainStep);
             } else {
                 Direction side = (stripBranchIndex % 2 == 0) ? stripMainDir.getClockWise() : stripMainDir.getCounterClockWise();
                 int mainAnchor = ((stripBranchIndex / 2) + 1) * spacing;
-                base = stripOrigin.offset(stripMainDir, mainAnchor).offset(side, stripBranchStep);
+                base = stripOrigin.relative(stripMainDir, mainAnchor).relative(side, stripBranchStep);
             }
 
             BlockPos head = base.above();
@@ -324,7 +325,7 @@ public final class MiningModule implements AutomationModule {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dy == 0 && dz == 0) continue;
-                    BlockPos p = origin.add(dx, dy, dz);
+                    BlockPos p = origin.offset(dx, dy, dz);
                     if (skippedTargets.contains(p) || veinQueue.contains(p)) continue;
                     if (!SafeTickHelper.isChunkLoaded(client.level, p)) continue;
                     String id = WorldUtils.getBlockId(client.level.getBlockState(p));

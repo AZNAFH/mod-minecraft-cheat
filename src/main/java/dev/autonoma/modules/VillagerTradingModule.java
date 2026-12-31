@@ -13,10 +13,10 @@ import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
 import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
@@ -120,7 +120,7 @@ public final class VillagerTradingModule implements AutomationModule {
     public void stop(Minecraft client, BotContext ctx, HumanInputDriver input) {
         activeVillager = null;
         activeTarget = null;
-        if (client != null && client.screen instanceof MerchantScreen) {
+        if (client != null && client.gui.screen() instanceof MerchantScreen) {
             client.player.closeContainer();
         }
     }
@@ -194,7 +194,8 @@ public final class VillagerTradingModule implements AutomationModule {
         camera.setTarget(client, activeVillager.getEyePosition(), false);
         if (camera.isLookingAt(client, activeVillager.getEyePosition(), 16.0f) && input.isClickReady()) {
             client.gameMode.interact(client.player, activeVillager, InteractionHand.MAIN_HAND);
-            client.player.swing(InteractionHand.MAIN_HAND);
+            client.player.swing(InteractionHand.MAIN_HAND,
+                    client.player.getItemInHand(InteractionHand.MAIN_HAND).getSwingAnimation(), false);
             input.triggerReactionDelay(config.naturalSpeed, 650.0, 260.0);
             phase = Phase.OPEN_WAIT;
         }
@@ -226,8 +227,8 @@ public final class VillagerTradingModule implements AutomationModule {
             int done = tradesPerRule.getOrDefault(ruleKey, 0);
             if (done >= matchedRule.maxTrades) continue;
 
-            String buyId = ItemFilter.getItemId(offer.getItemCostA());
-            int need = offer.getItemCostA().getCount();
+            String buyId = ItemFilter.getItemId(offer.getItemCostA().itemStack());
+            int need = offer.getItemCostA().count();
             int have = InventoryHelper.countItemByPattern(client.player.getInventory(), buyId);
 
             if (have < need) {
@@ -244,7 +245,7 @@ public final class VillagerTradingModule implements AutomationModule {
             handler.setSelectionHint(i);
                         client.getConnection().send(new ServerboundSelectTradePacket(i));
             // Shift-click result slot (slot 2) to purchase once
-            client.gameMode.handleInventoryMouseClick(handler.containerId, 2, 0, ClickType.QUICK_MOVE, client.player);
+            client.gameMode.handleInventoryMouseClick(handler.containerId, 2, 0, ContainerInput.QUICK_MOVE, client.player);
 
             tradesPerRule.put(ruleKey, done + 1);
             ctx.totalTradesCompleted++;
@@ -261,7 +262,7 @@ public final class VillagerTradingModule implements AutomationModule {
     }
 
     private BotConfig.TradeFilterRule findMatchingRule(MerchantOffer offer, BotConfig config) {
-        String in1 = ItemFilter.getItemId(offer.getItemCostA());
+        String in1 = ItemFilter.getItemId(offer.getItemCostA().itemStack());
         String out = ItemFilter.getItemId(offer.getResult());
         for (BotConfig.TradeFilterRule r : config.tradeRules) {
             if (ItemFilter.matchesPattern(in1, r.inputItem) && ItemFilter.matchesPattern(out, r.outputItem)) {

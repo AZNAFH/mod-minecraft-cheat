@@ -242,7 +242,7 @@ public final class GrindingModule implements AutomationModule {
         AABB box = client.player.getBoundingBox().inflate(radius);
         List<ItemEntity> items = client.level.getEntitiesOfClass(ItemEntity.class, box,
                 e -> e.isAlive() && ItemFilter.matchesPattern(ItemFilter.getItemId(e.getItem()), goalPattern));
-        return items.stream().min(Comparator.comparingDouble(client.player::squaredDistanceTo)).orElse(null);
+        return items.stream().min(Comparator.comparingDouble(client.player::distanceToSqr)).orElse(null);
     }
 
     private BlockPos findNearestSource(Minecraft client, String itemId) {

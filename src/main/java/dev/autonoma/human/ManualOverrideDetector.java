@@ -3,20 +3,17 @@ package dev.autonoma.human;
 import dev.autonoma.core.BotConfig;
 import dev.autonoma.util.SafeTickHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.InputConstants;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /**
- * Detects genuine human mouse or WASD movement independently of bot-driven KeyBindings
- * using GLFW hardware state polling + rotation delta comparison (zero fragile bytecode mixins).
+ * Detects genuine human mouse or WASD movement independently of bot-driven KeyMappings
+ * using hardware key polling and rotation delta comparison.
  */
 public final class ManualOverrideDetector {
     private boolean overrideActive = false;
     private long lastUserInputMs = 0L;
     private float prevYaw = Float.NaN;
     private float prevPitch = Float.NaN;
-    private double prevCursorX = Double.NaN;
-    private double prevCursorY = Double.NaN;
 
     public boolean pollUserIntervention(Minecraft client, BotConfig config,
                                         SpringCameraController camera, HumanInputDriver input,
@@ -25,22 +22,19 @@ public final class ManualOverrideDetector {
             overrideActive = false;
             return false;
         }
-        if (client.screen != null) {
+        if (client.gui.screen() != null) {
             // While GUI screen is open, skip mouse intervention triggers
-            prevCursorX = Double.NaN;
-            prevCursorY = Double.NaN;
             return overrideActive;
         }
 
         long now = System.currentTimeMillis();
-        long window = client.getWindow().getHandle();
         boolean userMoved = false;
 
         // 1. Check real hardware WASD/space movement keys NOT currently pressed by bot
-        boolean realW = isKeyDown(window, GLFW.GLFW_KEY_W) && !input.isBotForward();
-        boolean realS = isKeyDown(window, GLFW.GLFW_KEY_S) && !input.isBotBack();
-        boolean realA = isKeyDown(window, GLFW.GLFW_KEY_A) && !input.isBotLeft();
-        boolean realD = isKeyDown(window, GLFW.GLFW_KEY_D) && !input.isBotRight();
+        boolean realW = isKeyDown(client, InputConstants.KEY_W) && !input.isBotForward();
+        boolean realS = isKeyDown(client, InputConstants.KEY_S) && !input.isBotBack();
+        boolean realA = isKeyDown(client, InputConstants.KEY_A) && !input.isBotLeft();
+        boolean realD = isKeyDown(client, InputConstants.KEY_D) && !input.isBotRight();
         if (realW || realS || realA || realD) {
             userMoved = true;
         }
@@ -48,27 +42,18 @@ public final class ManualOverrideDetector {
         // 2. Check genuine player yaw/pitch delta outside SpringCameraController output
         float curYaw = client.player.getYRot();
         float curPitch = client.player.getXRot();
-        if (botActive && !Float.isNaN(prevYaw)) {
-            float refYaw = Float.isNaN(camera.getLastAppliedYaw()) ? prevYaw : camera.getLastAppliedYaw();
-            float refPitch = Float.isNaN(camera.getLastAppliedPitch()) ? prevPitch : camera.getLastAppliedPitch();
+        if (!Float.isNaN(prevYaw)) {
+            float refYaw = botActive && !Float.isNaN(camera.getLastAppliedYaw())
+                    ? camera.getLastAppliedYaw() : prevYaw;
+            float refPitch = botActive && !Float.isNaN(camera.getLastAppliedPitch())
+                    ? camera.getLastAppliedPitch() : prevPitch;
             float dy = Math.abs(GcdRotationHelper.wrapAngleDelta(refYaw, curYaw));
             float dp = Math.abs(curPitch - refPitch);
-            if ((now - camera.getLastBotMoveMs()) > 65L && (dy > 2.2f || dp > 2.2f)) {
+            if ((!botActive || (now - camera.getLastBotMoveMs()) > 65L) && (dy > 2.2f || dp > 2.2f)) {
                 userMoved = true;
             }
         }
 
-        // 3. Secondary check via GLFW cursor delta during unlocked ticks
-        double[] cx = new double[1];
-        double[] cy = new double[1];
-        GLFW.glfwGetCursorPos(window, cx, cy);
-        if (overrideActive && !Double.isNaN(prevCursorX)) {
-            if (Math.hypot(cx[0] - prevCursorX, cy[0] - prevCursorY) > 6.0) {
-                userMoved = true;
-            }
-        }
-        prevCursorX = cx[0];
-        prevCursorY = cy[0];
         prevYaw = curYaw;
         prevPitch = curPitch;
 
@@ -107,7 +92,7 @@ public final class ManualOverrideDetector {
         return (left + 999L) / 1000L;
     }
 
-    private boolean isKeyDown(long window, int glfwKey) {
-        return InputConstants.isKeyDown(window, glfwKey);
+    private boolean isKeyDown(Minecraft client, int key) {
+        return InputConstants.isKeyDown(client.getWindow(), key);
     }
 }

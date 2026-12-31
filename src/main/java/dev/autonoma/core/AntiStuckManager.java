@@ -114,8 +114,8 @@ public final class AntiStuckManager {
             case 2 -> input.applyMovement(client, false, true, strafeLeft, !strafeLeft, false, false, false);
             case 3 -> {
                 Direction facing = client.player.getDirection();
-                BlockPos headBlock = client.player.blockPosition().above().offset(facing);
-                BlockPos feetBlock = client.player.blockPosition().offset(facing);
+                BlockPos headBlock = client.player.blockPosition().above().relative(facing);
+                BlockPos feetBlock = client.player.blockPosition().relative(facing);
                 BlockPos target = WorldUtils.isBreakable(client.level, headBlock) ? headBlock
                         : (WorldUtils.isBreakable(client.level, feetBlock) ? feetBlock : null);
                 if (target != null && !WorldUtils.isDangerousAdjacentFluid(client.level, target)) {

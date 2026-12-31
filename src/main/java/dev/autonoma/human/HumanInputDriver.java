@@ -88,14 +88,16 @@ public final class HumanInputDriver {
         } else {
             client.gameMode.continueDestroyBlock(pos, face);
         }
-        client.player.swing(InteractionHand.MAIN_HAND);
+        client.player.swing(InteractionHand.MAIN_HAND,
+                client.player.getItemInHand(InteractionHand.MAIN_HAND).getSwingAnimation(), false);
     }
 
     public boolean placeOrInteractBlock(Minecraft client, BlockHitResult hit, double naturalSpeed) {
         if (!SafeTickHelper.isInWorld(client) || hit == null) return false;
         if (!clickTimer.isReady()) return false;
         var res = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
-        client.player.swing(InteractionHand.MAIN_HAND);
+        client.player.swing(InteractionHand.MAIN_HAND,
+                client.player.getItemInHand(InteractionHand.MAIN_HAND).getSwingAnimation(), false);
         clickTimer.scheduleBySpeed(naturalSpeed, 340.0, 120.0, 0.28);
         return res.consumesAction();
     }

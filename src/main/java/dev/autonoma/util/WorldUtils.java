@@ -63,7 +63,7 @@ public final class WorldUtils {
     public static boolean isDangerousAdjacentFluid(ClientLevel world, BlockPos pos) {
         for (Direction d : ALL_DIRS) {
             if (d == Direction.DOWN) continue;
-            BlockPos n = pos.offset(d);
+            BlockPos n = pos.relative(d);
             if (isLava(world, n) || isWater(world, n)) {
                 return true;
             }
@@ -73,7 +73,7 @@ public final class WorldUtils {
 
     public static BlockPos findAdjacentFluid(ClientLevel world, BlockPos pos, boolean lavaOnly) {
         for (Direction d : ALL_DIRS) {
-            BlockPos n = pos.offset(d);
+            BlockPos n = pos.relative(d);
             if (!SafeTickHelper.isChunkLoaded(world, n)) continue;
             if (isLava(world, n)) return n;
             if (!lavaOnly && isWater(world, n)) return n;
@@ -191,13 +191,13 @@ public final class WorldUtils {
         if (world == null || self == null) return null;
         AABB box = self.getBoundingBox().inflate(radius);
         List<Monster> list = world.getEntitiesOfClass(Monster.class, box,
-                e -> e.isAlive() && e.distanceTo(self) <= radius && self.canSee(e));
-        return list.stream().min(Comparator.comparingDouble(self::squaredDistanceTo)).orElse(null);
+                e -> e.isAlive() && e.distanceTo(self) <= radius && self.hasLineOfSight(e));
+        return list.stream().min(Comparator.comparingDouble(self::distanceToSqr)).orElse(null);
     }
 
     public static Player findNearbyOtherPlayer(ClientLevel world, Player self, double radius) {
         if (world == null || self == null) return null;
-        for (Player p : world.getPlayers()) {
+        for (Player p : world.players()) {
             if (p != self && p.isAlive() && !p.isSpectator() && p.distanceTo(self) <= radius) {
                 return p;
             }
@@ -217,7 +217,7 @@ public final class WorldUtils {
 
     public static Direction bestPlacementFace(ClientLevel world, BlockPos placePos) {
         for (Direction d : ALL_DIRS) {
-            BlockPos neighbor = placePos.offset(d);
+            BlockPos neighbor = placePos.relative(d);
             if (isSolidStandable(world, neighbor)) {
                 return d;
             }

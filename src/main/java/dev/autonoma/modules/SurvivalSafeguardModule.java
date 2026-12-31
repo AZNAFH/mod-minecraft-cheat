@@ -175,8 +175,8 @@ public final class SurvivalSafeguardModule {
         int hb = InventoryHelper.ensureInHotbar(client, blockInv, InventoryHelper.findBestSwapHotbarSlot(client.player.getInventory()));
         if (!input.trySelectHotbarSlot(client, hb, config.naturalSpeed)) return true;
 
-        BlockPos support = targetPos.offset(face);
-        Vec3 aim = Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getOpposite().getNormal()).multiply(0.5));
+        BlockPos support = targetPos.relative(face);
+        Vec3 aim = Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getOpposite().getUnitVec3i()).scale(0.5));
         camera.setTarget(client, aim, false);
         input.stopMovement(client);
         if (camera.isLookingAt(client, aim, 22.0f)) {

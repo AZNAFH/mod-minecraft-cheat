@@ -15,7 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.BlockPos;
@@ -87,7 +87,7 @@ public final class StorageDumpModule implements AutomationModule {
     @Override
     public void stop(Minecraft client, BotContext ctx, HumanInputDriver input) {
         activeTarget = null;
-        if (client != null && client.screen instanceof ContainerScreen) {
+        if (client != null && client.gui.screen() instanceof ContainerScreen) {
             client.player.closeContainer();
         }
     }
@@ -223,7 +223,7 @@ public final class StorageDumpModule implements AutomationModule {
                     }
                     return false;
                 }
-                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ClickType.QUICK_MOVE, client.player);
+                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 0, ContainerInput.QUICK_MOVE, client.player);
                 storedStacks++;
                 ctx.progressText = "Disimpan: " + storedStacks + " stack";
                 input.scheduleNextGuiClick(config.naturalSpeed);
@@ -278,7 +278,7 @@ public final class StorageDumpModule implements AutomationModule {
             ItemStack st = handler.getSlot(i).getItem();
             if (!st.isEmpty() && ItemFilter.classify(st, config) == ItemFilter.Category.DUMP) {
                 // button 1 = drop full stack cleanly
-                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 1, ClickType.THROW, client.player);
+                client.gameMode.handleInventoryMouseClick(handler.containerId, i, 1, ContainerInput.THROW, client.player);
                 dumpedStacks++;
                 ctx.progressText = "Dibuang: " + dumpedStacks + " stack";
                 input.scheduleNextGuiClick(config.naturalSpeed);
@@ -346,7 +346,7 @@ public final class StorageDumpModule implements AutomationModule {
         int match = InventoryHelper.findFirstMatchingSlot(handler, 0, containerSlots, restockPattern);
         if (match >= 0 && InventoryHelper.countEmptyMainSlots(client.player.getInventory()) > 1) {
             int taken = handler.getSlot(match).getItem().getCount();
-            client.gameMode.handleInventoryMouseClick(handler.containerId, match, 0, ClickType.QUICK_MOVE, client.player);
+            client.gameMode.handleInventoryMouseClick(handler.containerId, match, 0, ContainerInput.QUICK_MOVE, client.player);
             restockedCount += taken;
             ctx.progressText = "Diambil: " + restockedCount;
             input.scheduleNextGuiClick(config.naturalSpeed);

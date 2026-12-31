@@ -7,17 +7,18 @@ import dev.autonoma.pathfinding.PathNode;
 import dev.autonoma.util.BlockPosKey;
 import dev.autonoma.util.RaytraceTagger;
 import dev.autonoma.util.SafeTickHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.PoseStack;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,41 +27,33 @@ import java.util.List;
  */
 public final class WorldOverlayRenderer {
 
-    public void render(WorldRenderContext context, BotController controller) {
+    public void render(LevelRenderContext context, BotController controller) {
         Minecraft client = Minecraft.getInstance();
         if (!SafeTickHelper.isInWorld(client)) return;
         BotConfig cfg = ConfigManager.getInstance().getConfig();
         if (!cfg.worldOverlayEnabled) return;
 
-        MultiBufferSource consumers = context.consumers();
-        PoseStack matrices = context.matrixStack();
-        if (consumers == null || matrices == null) return;
-
-        Vec3 cam = context.camera().getPosition();
+        Vec3 cam = context.levelState().cameraRenderState.pos;
         String dim = SafeTickHelper.getCurrentDimension(client);
-        VertexConsumer lines = consumers.getBuffer(RenderType.lines());
-
-        matrices.pushPose();
-        matrices.translate(-cam.x, -cam.y, -cam.z);
-        PoseStack.Pose entry = matrices.last();
+        List<LineSegment> lines = new ArrayList<>();
 
         // 1. Storage Chests (Emerald Green)
         for (BlockPosKey key : cfg.storageChests) {
             if (key.sameDimension(dim)) {
-                drawBox(lines, entry, new AABB(key.toBlockPos()), 0.20f, 0.90f, 0.55f, 0.85f);
+                drawBox(lines, new AABB(key.toBlockPos()), color(0.20f, 0.90f, 0.55f, 0.85f));
             }
         }
 
         // 2. Supply Chests (Cyan Blue)
         for (BlockPosKey key : cfg.supplyChests) {
             if (key.sameDimension(dim)) {
-                drawBox(lines, entry, new AABB(key.toBlockPos()), 0.18f, 0.78f, 0.98f, 0.85f);
+                drawBox(lines, new AABB(key.toBlockPos()), color(0.18f, 0.78f, 0.98f, 0.85f));
             }
         }
 
         // 3. Drop Zone / Lava (Orange Red)
         if (cfg.dropZone != null && cfg.dropZone.sameDimension(dim)) {
-            drawBox(lines, entry, new AABB(cfg.dropZone.toBlockPos()), 1.0f, 0.40f, 0.20f, 0.92f);
+            drawBox(lines, new AABB(cfg.dropZone.toBlockPos()), color(1.0f, 0.40f, 0.20f, 0.92f));
         }
 
         // 4. Mining Area Pos1–Pos2 (Gold Amber)
@@ -72,20 +65,20 @@ public final class WorldOverlayRenderer {
             double maxX = Math.max(cfg.areaPos1.x, cfg.areaPos2.x) + 1.0;
             double maxY = Math.max(cfg.areaPos1.y, cfg.areaPos2.y) + 1.0;
             double maxZ = Math.max(cfg.areaPos1.z, cfg.areaPos2.z) + 1.0;
-            drawBox(lines, entry, new AABB(minX, minY, minZ, maxX, maxY, maxZ), 0.98f, 0.80f, 0.08f, 0.75f);
+            drawBox(lines, new AABB(minX, minY, minZ, maxX, maxY, maxZ), color(0.98f, 0.80f, 0.08f, 0.75f));
         }
 
         // 5. Active target block highlight (Bright White/Cyan)
         BlockPos active = controller.getActiveTargetPos();
         if (active != null) {
-            drawBox(lines, entry, new AABB(active).inflate(0.01), 0.95f, 0.98f, 1.0f, 0.95f);
+            drawBox(lines, new AABB(active).inflate(0.01), color(0.95f, 0.98f, 1.0f, 0.95f));
         }
 
         // 6. Registered Villagers (Violet Purple)
         for (BotConfig.VillagerRecord rec : cfg.registeredVillagers) {
             Villager v = RaytraceTagger.findVillagerByUuid(client, rec.uuid);
             if (v != null && v.isAlive()) {
-                drawBox(lines, entry, v.getBoundingBox().inflate(0.05), 0.78f, 0.45f, 0.98f, 0.88f);
+                drawBox(lines, v.getBoundingBox().inflate(0.05), color(0.78f, 0.45f, 0.98f, 0.88f));
             }
         }
 
@@ -95,49 +88,55 @@ public final class WorldOverlayRenderer {
         for (int i = startIdx; i < path.size() - 1; i++) {
             PathNode a = path.get(i);
             PathNode b = path.get(i + 1);
-            drawLine(lines, entry,
+            addLine(lines,
                     a.x + 0.5f, a.y + 0.25f, a.z + 0.5f,
                     b.x + 0.5f, b.y + 0.25f, b.z + 0.5f,
-                    0.18f, 0.88f, 0.80f, 0.78f);
+                    color(0.18f, 0.88f, 0.80f, 0.78f));
         }
 
-        matrices.popPose();
+        if (lines.isEmpty()) return;
+
+        PoseStack poseStack = context.poseStack();
+        poseStack.pushPose();
+        poseStack.translate(-cam.x, -cam.y, -cam.z);
+        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.lines(), (pose, vertices) -> {
+            for (LineSegment line : lines) {
+                vertices.addVertex(pose, line.x1, line.y1, line.z1).setColor(line.color);
+                vertices.addVertex(pose, line.x2, line.y2, line.z2).setColor(line.color);
+            }
+        });
+        poseStack.popPose();
     }
 
-    private void drawBox(VertexConsumer vc, PoseStack.Pose entry, AABB b,
-                         float r, float g, float bl, float a) {
+    private void drawBox(List<LineSegment> lines, AABB b, int color) {
         float x1 = (float) b.minX, y1 = (float) b.minY, z1 = (float) b.minZ;
         float x2 = (float) b.maxX, y2 = (float) b.maxY, z2 = (float) b.maxZ;
 
         // Bottom edges
-        drawLine(vc, entry, x1, y1, z1, x2, y1, z1, r, g, bl, a);
-        drawLine(vc, entry, x2, y1, z1, x2, y1, z2, r, g, bl, a);
-        drawLine(vc, entry, x2, y1, z2, x1, y1, z2, r, g, bl, a);
-        drawLine(vc, entry, x1, y1, z2, x1, y1, z1, r, g, bl, a);
+        addLine(lines, x1, y1, z1, x2, y1, z1, color);
+        addLine(lines, x2, y1, z1, x2, y1, z2, color);
+        addLine(lines, x2, y1, z2, x1, y1, z2, color);
+        addLine(lines, x1, y1, z2, x1, y1, z1, color);
         // Top edges
-        drawLine(vc, entry, x1, y2, z1, x2, y2, z1, r, g, bl, a);
-        drawLine(vc, entry, x2, y2, z1, x2, y2, z2, r, g, bl, a);
-        drawLine(vc, entry, x2, y2, z2, x1, y2, z2, r, g, bl, a);
-        drawLine(vc, entry, x1, y2, z2, x1, y2, z1, r, g, bl, a);
+        addLine(lines, x1, y2, z1, x2, y2, z1, color);
+        addLine(lines, x2, y2, z1, x2, y2, z2, color);
+        addLine(lines, x2, y2, z2, x1, y2, z2, color);
+        addLine(lines, x1, y2, z2, x1, y2, z1, color);
         // Vertical edges
-        drawLine(vc, entry, x1, y1, z1, x1, y2, z1, r, g, bl, a);
-        drawLine(vc, entry, x2, y1, z1, x2, y2, z1, r, g, bl, a);
-        drawLine(vc, entry, x2, y1, z2, x2, y2, z2, r, g, bl, a);
-        drawLine(vc, entry, x1, y1, z2, x1, y2, z2, r, g, bl, a);
+        addLine(lines, x1, y1, z1, x1, y2, z1, color);
+        addLine(lines, x2, y1, z1, x2, y2, z1, color);
+        addLine(lines, x2, y1, z2, x2, y2, z2, color);
+        addLine(lines, x1, y1, z2, x1, y2, z2, color);
     }
 
-    private void drawLine(VertexConsumer vc, PoseStack.Pose entry,
-                          float x1, float y1, float z1, float x2, float y2, float z2,
-                          float r, float g, float b, float a) {
-        float dx = x2 - x1;
-        float dy = y2 - y1;
-        float dz = z2 - z1;
-        float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-        float nx = len > 1e-5f ? dx / len : 0.0f;
-        float ny = len > 1e-5f ? dy / len : 1.0f;
-        float nz = len > 1e-5f ? dz / len : 0.0f;
-
-        vc.addVertex(entry, x1, y1, z1).setColor(r, g, b, a).setNormal(entry, nx, ny, nz);
-        vc.addVertex(entry, x2, y2, z2).setColor(r, g, b, a).setNormal(entry, nx, ny, nz);
+    private static void addLine(List<LineSegment> lines, float x1, float y1, float z1,
+                                float x2, float y2, float z2, int color) {
+        lines.add(new LineSegment(x1, y1, z1, x2, y2, z2, color));
     }
+
+    private static int color(float r, float g, float b, float a) {
+        return ARGB.colorFromFloat(a, r, g, b);
+    }
+
+    private record LineSegment(float x1, float y1, float z1, float x2, float y2, float z2, int color) {}
 }

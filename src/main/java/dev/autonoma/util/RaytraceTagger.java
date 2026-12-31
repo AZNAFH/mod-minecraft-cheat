@@ -5,7 +5,7 @@ import dev.autonoma.core.BotConfig;
 import dev.autonoma.core.ConfigManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -109,7 +109,7 @@ public final class RaytraceTagger {
         if (!SafeTickHelper.isInWorld(client)) return null;
         Vec3 start = client.player.getEyePosition();
         Vec3 look = client.player.getViewVector(1.0f);
-        Vec3 end = start.add(look.multiply(maxDist));
+        Vec3 end = start.add(look.scale(maxDist));
         return client.level.clip(new ClipContext(
                 start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, client.player
         ));
@@ -137,7 +137,7 @@ public final class RaytraceTagger {
 
     public static boolean hasEntityLineOfSight(Minecraft client, Entity target) {
         if (!SafeTickHelper.isInWorld(client) || target == null || !target.isAlive()) return false;
-        return client.player.canSee(target) && client.player.distanceTo(target) <= 5.5;
+        return client.player.hasLineOfSight(target) && client.player.distanceTo(target) <= 5.5;
     }
 
     public static Villager findVillagerByUuid(Minecraft client, String uuidStr) {

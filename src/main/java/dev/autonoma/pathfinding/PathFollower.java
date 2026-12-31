@@ -148,7 +148,7 @@ public final class PathFollower {
         // Open closed wooden doors along route naturally
         BlockPos feetBlock = node.toBlockPos();
         BlockState feetState = client.level.getBlockState(feetBlock);
-        if (feetState.getBlock() instanceof DoorBlock && !feetState.get(DoorBlock.OPEN)) {
+        if (feetState.getBlock() instanceof DoorBlock && !feetState.getValue(DoorBlock.OPEN)) {
             Vec3 doorTarget = Vec3.atCenterOf(feetBlock);
             camera.setTarget(client, doorTarget, false);
             if (camera.isLookingAt(client, doorTarget, 18.0f)) {
@@ -193,8 +193,8 @@ public final class PathFollower {
                     if (input.trySelectHotbarSlot(client, hb, config.naturalSpeed)) {
                         Direction face = WorldUtils.bestPlacementFace(client.level, node.bridgePos);
                         if (face != null) {
-                            BlockPos support = node.bridgePos.offset(face);
-                            Vec3 aim = Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getOpposite().getNormal()).multiply(0.5));
+                            BlockPos support = node.bridgePos.relative(face);
+                            Vec3 aim = Vec3.atCenterOf(support).add(Vec3.atLowerCornerOf(face.getOpposite().getUnitVec3i()).scale(0.5));
                             camera.setTarget(client, aim, false);
                             input.applyMovement(client, false, false, false, false,
                                     node.moveType == MoveType.PILLAR, false, true);
@@ -229,7 +229,7 @@ public final class PathFollower {
         boolean jump = (node.moveType == MoveType.JUMP_UP && vDiff > 0.35 && hDist < 1.35)
                 || (inWater && vDiff >= -0.2)
                 || (client.player.horizontalCollision && !nearLedge)
-                || (config.humanAllowSprint && isStraightSafe && Math.abs(yawDiff) < 12.0f && hDist > 1.8 && client.player.isOnGround() && client.player.getFoodData().getFoodLevel() > 6 && !nearLedge);
+                || (config.humanAllowSprint && isStraightSafe && Math.abs(yawDiff) < 12.0f && hDist > 1.8 && client.player.onGround() && client.player.getFoodData().getFoodLevel() > 6 && !nearLedge);
 
         boolean sprint = config.humanAllowSprint && forward && !nearLedge && isStraightSafe
                 && client.player.getFoodData().getFoodLevel() > 6 && Math.abs(yawDiff) < 22.0f;
