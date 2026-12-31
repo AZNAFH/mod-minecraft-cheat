@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "autonoma",
+  "version": "${version}",
+  "name": "Autonoma AI",
+  "description": "Mod otomasi client-side cerdas dengan Async 3D A* Pathfinding, simulasi gerakan manusia, Auto Mining/Grinding/Storage/Villager Trading, dan GUI visual tanpa command.",
+  "authors": [
+    "Autonoma Dev"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/autonoma/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.autonoma.core.AutonomaClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
